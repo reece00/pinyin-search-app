@@ -10,7 +10,6 @@ import {
 } from './ui-utils.js';
 import { checkPWAStatus, registerServiceWorker, initAutoExit, getSWStatus } from './pwa-helper.js';
 import { initNavigation, layerOpened, layerClosed } from './navigation.js';
-import { hasRestoreCheckpoint, undoWebDavRestore } from './backup-storage.js';
 
 // 全局 DOM 元素引用
 let elements = {};
@@ -248,7 +247,6 @@ function closeMoreMenu() {
 
 function openMoreMenu() {
   if (!elements.secondaryMenu.classList.contains('hidden')) return;
-  elements.menuWebDavUndoBtn?.classList.toggle('hidden', !hasRestoreCheckpoint());
   toggleVisibility(elements.secondaryMenu, true);
   outsideClickHandler = onClickOutside(elements.secondaryMenu, closeMoreMenu);
   layerOpened('more');
@@ -329,17 +327,6 @@ function openMoreMenu() {
       .then(({ configureWebDav }) => configureWebDav())
       .catch(() => alert('无法加载 WebDAV 设置')),
     menuWebDavUploadBtn: () => startWebDav('upload'),
-    menuWebDavUndoBtn: () => {
-      if (!confirm('用上次恢复前的本地副本替换当前备忘录和设置？远端备份不会改变。')) return;
-      try {
-        saveCurrentFile(elements);
-        undoWebDavRestore();
-        window.location.reload();
-        return true; // 刷新后由导航初始化清理菜单记录，避免 back() 抢先。
-      } catch (err) {
-        alert(err.message);
-      }
-    },
     menuLogPanelBtn: () => openClientLogOverlay(),
     menuLoadFontBtn: () => {
       if (document.body.classList.contains('no-custom-font')) {
@@ -492,7 +479,6 @@ function initApp() {
     menuSyncBtn: document.getElementById('menu-sync-btn'),
     menuWebDavSettingsBtn: document.getElementById('menu-webdav-settings-btn'),
     menuWebDavUploadBtn: document.getElementById('menu-webdav-upload-btn'),
-    menuWebDavUndoBtn: document.getElementById('menu-webdav-undo-btn'),
     menuLogPanelBtn: document.getElementById('menu-log-panel-btn'),
     menuLoadFontBtn: document.getElementById('menu-load-font-btn'),
     menuLoadExampleBtn: document.getElementById('menu-load-example-btn'),

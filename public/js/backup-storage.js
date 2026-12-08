@@ -1,6 +1,5 @@
 const filesKey = 'addressBookData'
 const settingsKey = 'addressBookSettings'
-const checkpointKey = 'addressBookBeforeWebDavRestore'
 const keys = [filesKey, settingsKey]
 
 function object(value) {
@@ -74,7 +73,7 @@ function applySnapshot(snapshot, previous) {
     try {
       writeSnapshot(previous)
     } catch {
-      throw new Error('写入失败，已保留恢复前副本，可用「撤销上次恢复」重试')
+      throw new Error('写入失败，无法恢复本机原数据')
     }
     throw new Error('写入失败，已恢复本机原数据')
   }
@@ -82,25 +81,5 @@ function applySnapshot(snapshot, previous) {
 
 export function restoreWebDavBackup(snapshot) {
   const previous = readLocalSnapshot()
-  try {
-    localStorage.setItem(checkpointKey, JSON.stringify({ version: 1, snapshot: previous }))
-  } catch {
-    throw new Error('无法保存本地副本，未覆盖本机数据')
-  }
   applySnapshot(snapshot, previous)
-}
-
-export function hasRestoreCheckpoint() {
-  return localStorage.getItem(checkpointKey) !== null
-}
-
-export function undoWebDavRestore() {
-  const checkpoint = JSON.parse(localStorage.getItem(checkpointKey))
-  if (checkpoint?.version !== 1 || !object(checkpoint.snapshot) || !keys.every(key =>
-    Object.hasOwn(checkpoint.snapshot, key) &&
-    (checkpoint.snapshot[key] === null || typeof checkpoint.snapshot[key] === 'string')
-  )) throw new Error('没有可用的本地副本')
-  const previous = readLocalSnapshot()
-  applySnapshot(checkpoint.snapshot, previous)
-  localStorage.removeItem(checkpointKey)
 }

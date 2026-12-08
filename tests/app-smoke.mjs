@@ -97,7 +97,7 @@ const record = (name, pass, detail = '') => tests.push({ name, pass, detail })
   )
 }
 
-// 4. 备份校验、恢复与撤销基本流程（轻量冒烟）
+// 4. 备份校验与恢复基本流程（轻量冒烟）
 {
   const backupMod = await import('../public/js/backup-storage.js')
   const raw = backupMod.createWebDavBackup()
@@ -107,12 +107,10 @@ const record = (name, pass, detail = '') => tests.push({ name, pass, detail })
   })
   const { snapshot } = backupMod.validateWebDavBackup(incoming)
   backupMod.restoreWebDavBackup(snapshot)
-  const canUndo = backupMod.hasRestoreCheckpoint()
-  backupMod.undoWebDavRestore()
   const restored = JSON.parse(globalThis.localStorage.getItem('addressBookData'))
   record(
-    '备份校验/恢复/撤销基本流程',
-    count === 1 && canUndo && Boolean(restored?.['默认备忘录']) && !backupMod.hasRestoreCheckpoint()
+    '备份校验与恢复基本流程',
+    count === 1 && Boolean(restored?.['新文件'])
   )
 }
 
