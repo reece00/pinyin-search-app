@@ -1,17 +1,45 @@
 import { trace } from './ui-utils.js'
+import { createWebDavBackup, restoreWebDavBackup, validateWebDavBackup } from './backup-storage.js'
 
-const WEBDAV_BASE = 'https://192.168.12.100:8087'
-const FILE_NAME = 'pinyin-search-app_localStorage.txt'
+const endpointKey = 'addressBookWebDavEndpoint'
+const backupFile = 'pinyin-search-app_localStorage.txt'
 
-async function request(method, url, body, contentType = 'application/json') {
+function parseEndpoint(value) {
+  let url
+  try { url = new URL(value) } catch { throw new Error('请输入完整的 HTTPS 文件夹地址') }
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
+    throw new Error('请使用不含用户名、密码、查询参数或片段的 HTTPS 文件夹地址')
+  }
+  url.pathname = url.pathname.replace(/\/*$/, '/')
+  return url
+}
+
+export function configureWebDav() {
+  try {
+    const value = prompt('请输入 WebDAV 文件夹地址（不含备份文件名或登录信息）。留空可清除当前地址。', localStorage.getItem(endpointKey) || '')
+    if (value === null) return null
+    if (!value.trim()) {
+      localStorage.removeItem(endpointKey)
+      return null
+    }
+    const url = parseEndpoint(value.trim())
+    localStorage.setItem(endpointKey, url.href)
+    return url
+  } catch (error) {
+    alert(error.message)
+    return null
+  }
+}
+
+async function request(method, url, body) {
   trace('WEBDAV', 'request_start', { method, url });
   try {
     const res = await fetch(url, {
       method,
-      headers: {
-        'Content-Type': contentType
-      },
-      body
+      ...(body === undefined ? {} : { body, headers: { 'Content-Type': 'application/json' } }),
+      cache: 'no-store',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer'
     })
     trace('WEBDAV', 'request_done', { method, url, status: res.status });
     return res
@@ -21,93 +49,53 @@ async function request(method, url, body, contentType = 'application/json') {
   }
 }
 
-function getStatus(res) {
-  if (!res || typeof res !== 'object' || !('status' in res)) return undefined
-  return res.status
+async function checkedRequest(method, url, body) {
+  const response = await request(method, url, body)
+  if (response?.error) throw new Error('无法连接 WebDAV，请检查地址或跨域设置')
+  if (response.status === 401 || response.status === 403) throw new Error(`WebDAV 拒绝访问（${response.status}）`)
+  return response
 }
 
-function getLocalStorageData() {
-  const obj = {}
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i)
-    obj[key] = localStorage.getItem(key)
+let busy = false
+
+async function runWebDavSync(mode, saveDraft) {
+  if (busy) {
+    alert('已有 WebDAV 操作正在进行')
+    return
   }
-  return obj
-}
-
-async function runWebDavSync() {
-  const fileUrl = `${WEBDAV_BASE}/${FILE_NAME}`
-  trace('WEBDAV', 'sync_start', { fileUrl });
+  busy = true
   try {
-    const existsRes = await request('PROPFIND', fileUrl)
-    if (existsRes && typeof existsRes === 'object' && 'error' in existsRes) {
-      trace('WEBDAV', 'check_exists_error', { error: existsRes.error });
-      alert(`检查文件失败: ${existsRes.error.message || '网络错误'}`);
+    const saved = localStorage.getItem(endpointKey)
+    const base = saved ? parseEndpoint(saved) : configureWebDav()
+    if (!base) return
+    const url = new URL(backupFile, base)
+    if (mode === 'restore') {
+      const response = await checkedRequest('GET', url)
+      if (response.status === 404) throw new Error('远端没有可恢复的备份')
+      if (!response.ok) throw new Error(`下载失败（${response.status}）`)
+      const { snapshot, count } = validateWebDavBackup(await response.text())
+      if (!confirm(`备份已校验，包含 ${count} 个文件。恢复会替换本机备忘录，先保留可撤销的本地副本，不删除远端备份。继续？`)) return
+      saveDraft()
+      restoreWebDavBackup(snapshot)
+      alert('已恢复，远端备份保留。可在「更多」中撤销上次恢复。')
+      window.location.reload()
       return
     }
-    const status = getStatus(existsRes)
-    const exists = status === 207 || status === 200
-    trace('WEBDAV', 'exists_check_done', { exists, status });
-    if (exists) {
-      if (confirm(`检测到服务器存在 ${FILE_NAME}，是否下载覆盖本地？`)) {
-        trace('WEBDAV', 'user_confirm_download');
-        const dlRes = await request('GET', fileUrl)
-        if (dlRes && typeof dlRes === 'object' && 'error' in dlRes) {
-          trace('WEBDAV', 'download_error', { error: dlRes.error });
-          alert(`下载失败: ${dlRes.error.message || '网络错误'}`);
-          return
-        }
-        if (getStatus(dlRes) !== 200) {
-          trace('WEBDAV', 'download_status_error', { status: getStatus(dlRes) });
-          alert(`下载失败: 状态码 ${getStatus(dlRes) || ''}`);
-          return
-        }
-        if (!dlRes || typeof dlRes !== 'object' || !('text' in dlRes)) {
-          trace('WEBDAV', 'download_no_text_error');
-          alert('下载失败: 响应无内容');
-          return
-        }
-        const data = await dlRes.text()
-        if (data) {
-          try {
-            const json = JSON.parse(data)
-            trace('WEBDAV', 'parse_data_success', { keys: Object.keys(json) });
-            if (confirm('确认清空并更新本地数据？')) {
-              trace('WEBDAV', 'user_confirm_overwrite');
-              localStorage.clear()
-              Object.entries(json).forEach(([k, v]) => localStorage.setItem(k, v))
-              const delRes = await request('DELETE', fileUrl)
-              const delOK = !!(delRes && (!('error' in delRes) || !delRes.error) && getStatus(delRes) >= 200 && getStatus(delRes) < 300)
-              trace('WEBDAV', 'sync_and_delete_done', { delOK });
-              alert(delOK ? '同步完成并删除服务器文件' : '同步完成，但删除服务器文件失败')
-            }
-          } catch (e) {
-            trace('WEBDAV', 'parse_data_error', { error: e.message }, { level: 'error' });
-            alert(`数据解析错误: ${e.message || e}`)
-          }
-        }
-      } else {
-        if (confirm(`是否删除服务器上的 ${FILE_NAME}？`)) {
-          trace('WEBDAV', 'user_confirm_delete_remote');
-          const delRes = await request('DELETE', fileUrl)
-          const delOK = !!(delRes && (!('error' in delRes) || !delRes.error) && getStatus(delRes) >= 200 && getStatus(delRes) < 300)
-          trace('WEBDAV', 'delete_remote_done', { delOK });
-          alert(delOK ? '已删除服务器文件' : '删除服务器文件失败')
-        }
-      }
-    } else {
-      if (confirm(`服务器暂无文件，是否上传当前浏览器数据为 ${FILE_NAME}？`)) {
-        trace('WEBDAV', 'user_confirm_upload');
-        const data = JSON.stringify(getLocalStorageData(), null, 2)
-        const upRes = await request('PUT', fileUrl, data, 'application/json')
-        const ok = !!(upRes && (!('error' in upRes) || !upRes.error) && getStatus(upRes) >= 200 && getStatus(upRes) < 300)
-        trace('WEBDAV', 'upload_done', { ok });
-        alert(ok ? '已上传到服务器' : '上传失败')
-      }
+
+    if (mode === 'upload') {
+      const response = await checkedRequest('PROPFIND', url)
+      const exists = response.status === 207 || response.status === 200
+      if (!exists && response.status !== 404) throw new Error(`检查远端备份失败（${response.status}）`)
+      if (!confirm(exists ? '覆盖现有远端备份？本机数据不会改变。' : '把本机备忘录和设置上传为远端备份？')) return
+      saveDraft()
+      const result = await checkedRequest('PUT', url, createWebDavBackup())
+      if (!result.ok) throw new Error(`上传失败（${result.status}）`)
+      alert('备份已上传')
     }
-  } catch (err) {
-    trace('WEBDAV', 'sync_fatal_error', { error: err.message }, { level: 'error' });
-    alert(`同步执行失败: ${err.message || err}`)
+  } catch (error) {
+    alert(error instanceof SyntaxError ? '备份不是有效的 JSON，未恢复' : error.message)
+  } finally {
+    busy = false
   }
 }
 
