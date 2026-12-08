@@ -27,6 +27,15 @@
 - **仓库文件：** [workbox-window.prod.mjs](public/js/vendor/workbox-window.prod.mjs) 对应 npm 包的 `package/build/workbox-window.prod.mjs`，逐字节一致，未修改。
 - **用途：** PWA Service Worker 注册与更新生命周期管理，仅在 [pwa-helper.js](public/js/pwa-helper.js) 内加载。
 - **许可证：** MIT；见 [对应版本的 LICENSE](public/js/vendor/workbox-window.LICENSE)。
+- **npm 包校验值（SHA-512）：** `sha512-notZDH2u8VXaqyuD7xaqIfEFi6SRM4SUSd7ewe9PDsVqADuepxX2ZMY3uvuZGxzY5ZOsGC/vD3A/3smFtJt4/A==`
+
+### Workbox 内联运行时模板 · 7.4.0
+
+- **上游：** [GoogleChrome/workbox](https://github.com/GoogleChrome/workbox)，[workbox-build 7.4.0](https://www.npmjs.com/package/workbox-build/v/7.4.0)
+- **仓库文件：** [sw-template.js](scripts/sw-template.js) 由官方 `workbox-build`（内含 `workbox-core`、`workbox-routing`、`workbox-precaching` 7.4.0）生成的内联运行时提取，仅将预缓存数组替换为 `__PRECACHE_MANIFEST__` 占位符并移除 sourcemap 注释。
+- **用途：** 构建期由 [build-sw.mjs](scripts/build-sw.mjs) 注入文件 MD5 清单后生成 [service-worker.js](public/service-worker.js)。
+- **许可证：** MIT；见 [workbox-window.LICENSE](public/js/vendor/workbox-window.LICENSE)（同源 Workbox 仓库）。
+- **npm 包校验值（SHA-512）：** `sha512-Ntk1pWb0caOFIvwz/hfgrov/OJ45wPEhI5PbTywQcYjyZiVhT3UrwwUPl6TRYbTm4moaFYithYnl1lvZ8UjxcA==`
 
 ## 字体
 
