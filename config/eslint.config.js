@@ -3,7 +3,7 @@ import pluginImport from 'eslint-plugin-import';
 
 export default [
   {
-    ignores: ['node_modules/**', 'config/**', 'public/js/pinyin-pro-mod.js', 'public/**/*.min.js']
+    ignores: ['node_modules/**', 'config/**', 'public/js/pinyin-pro-mod.js', 'public/js/vendor/**', 'public/js/pretext/**', 'public/service-worker.js', 'public/**/*.min.js']
   },
   {
     files: ['public/**/*.js'],
@@ -33,7 +33,10 @@ export default [
         globalThis: 'readonly',
         URLSearchParams: 'readonly',
         performance: 'readonly',
-        OffscreenCanvas: 'readonly'
+        OffscreenCanvas: 'readonly',
+        HTMLSelectElement: 'readonly',
+        Worker: 'readonly',
+        atob: 'readonly'
       }
     },
     plugins: {
@@ -50,6 +53,16 @@ export default [
     files: ['public/js/features.js'],
     rules: {
       'import/no-unresolved': 'off'
+    }
+  },
+  {
+    files: ['public/js/search-worker.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: {
+        self: 'readonly'
+      }
     }
   },
   {

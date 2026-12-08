@@ -32,12 +32,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         
-      - name: Update timestamp in service-worker.js
+      - name: Update build timestamp in index.html
         run: |
           # 获取当前时间戳
           TIMESTAMP=$(date +%s000)
-          # 更新service-worker.js中的缓存版本号
-          sed -i "s/const CACHE_VERSION = '[^']*';/const CACHE_VERSION = '$TIMESTAMP';/g" public/service-worker.js
           # 更新index.html中的构建时间占位符，并清空下载时间占位符
           sed -i "s/{{BUILD_TIME}}/$TIMESTAMP/g" public/index.html
           sed -i "s/{{DOWNLOAD_TIME}}//g" public/index.html
@@ -51,6 +49,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Test
+        run: npm test
 
       - name: Build
         run: npm run build

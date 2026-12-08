@@ -3,6 +3,8 @@
  */
 
 import { showMiniToast, trace } from './ui-utils.js';
+import { appData } from './app-data.js';
+import { Workbox } from './vendor/workbox-window.prod.mjs';
 
 export function checkPWAStatus() {
   const isStandalone = typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches;
@@ -65,69 +67,59 @@ export function registerServiceWorker() {
   trace('SW', 'status_check', { reason });
 
   const registerSW = () => {
-    navigator.serviceWorker.register('service-worker.js')
-      .then(registration => {
-        trace('SW', 'register_success', { scope: registration.scope });
+    const wb = new Workbox('service-worker.js');
 
-        const updateStatus = (msg) => {
-          const statusBar = document.getElementById('app-status-bar');
-          if (statusBar) {
-            const originalText = statusBar.getAttribute('data-original-text') || statusBar.textContent;
-            if (!statusBar.getAttribute('data-original-text')) {
-              statusBar.setAttribute('data-original-text', originalText);
-            }
-            statusBar.textContent = `${originalText} | ${msg}`;
-          }
-        };
+    const updateStatus = (msg) => {
+      const statusBar = document.getElementById('app-status-bar');
+      if (statusBar) {
+        const originalText = statusBar.getAttribute('data-original-text') || statusBar.textContent;
+        if (!statusBar.getAttribute('data-original-text')) {
+          statusBar.setAttribute('data-original-text', originalText);
+        }
+        statusBar.textContent = `${originalText} | ${msg}`;
+      }
+    };
 
-        // 监听更新事件
-        registration.onupdatefound = () => {
-          const installingWorker = registration.installing;
-          if (installingWorker) {
-            trace('SW', 'update_found');
-            updateStatus('发现更新...');
+    const activateWaitingUpdate = () => {
+      if (appData.isModified) {
+        trace('SW', 'waiting_deferred_due_to_unsaved_changes');
+        updateStatus('新版本就绪（请先保存）');
+        showMiniToast('发现新版本，保存后可刷新生效', 3000);
+        return;
+      }
+      trace('SW', 'ready_for_skip_waiting');
+      updateStatus('更新就绪，正在切换...');
+      wb.messageSkipWaiting();
+    };
 
-            installingWorker.onstatechange = () => {
-              trace('SW', 'state_change', { state: installingWorker.state });
-              if (installingWorker.state === 'installed') {
-                if (navigator.serviceWorker.controller) {
-                  trace('SW', 'ready_for_skip_waiting');
-                  updateStatus('更新就绪，正在切换...');
-                  // 【关键点B】向正在安装的那个新 Worker 发送跳过等待指令
-                  installingWorker.postMessage({ type: 'SKIP_WAITING' });
-                } else {
-                  trace('SW', 'first_install_success');
-                }
-              }
-            };
-          }
-        };
-      })
-      .catch(error => { trace('SW', 'register_fail', error, { level: 'error' }); });
+    wb.addEventListener('waiting', () => {
+      trace('SW', 'update_waiting');
+      activateWaitingUpdate();
+    });
 
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
+    wb.addEventListener('controlling', () => {
       trace('SW', 'controller_change_reload');
       window.location.reload();
     });
 
-    navigator.serviceWorker.ready.then((registration) => {
-      // 检查是否有等待中的新版本
-      if (registration.waiting) {
-        trace('SW', 'waiting_found_skip');
-        registration.waiting.postMessage({ type: 'SKIP_WAITING' });
-      }
+    wb.register()
+      .then(registration => {
+        trace('SW', 'register_success', { scope: registration?.scope });
 
-      if (navigator.serviceWorker.controller) {
-        trace('SW', 'active_check_update');
-        registration.update().then(() => {
-          trace('SW', 'update_check_done');
-        }).catch(err => {
-          trace('SW', 'update_check_fail', err, { level: 'warn' });
-          showMiniToast('服务器链接失败', 2000);
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && navigator.serviceWorker.controller) {
+            trace('SW', 'active_check_update');
+            wb.update().then(() => {
+              trace('SW', 'update_check_done');
+            }).catch(err => {
+              trace('SW', 'update_check_fail', err, { level: 'warn' });
+              showMiniToast('服务器链接失败', 2000);
+            });
+          }
         });
-      }
-    });
-  }
+      })
+      .catch(error => { trace('SW', 'register_fail', error, { level: 'error' }); });
+  };
 
   if (document.readyState === 'complete' || document.readyState === 'interactive') {
     registerSW();

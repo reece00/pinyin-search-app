@@ -8,10 +8,13 @@
     "dev:css": "node ./node_modules/@tailwindcss/cli/dist/index.mjs -i ./config/tailwind-input.css -o ./public/css/tailwind.css --watch",
     "dev": "concurrently \"npm run dev:css\" \"npm start\"",
     "build:css": "node ./node_modules/@tailwindcss/cli/dist/index.mjs -i ./config/tailwind-input.css -o ./public/css/tailwind.css --minify",
-    "build": "npm run build:css",
+    "build:sw": "node scripts/build-sw.mjs",
+    "build": "npm run build:css && npm run build:sw",
     "lint": "eslint \"public/**/*.js\" -c ./config/eslint.config.js",
     "lint:fix": "eslint \"public/**/*.js\" --fix -c ./config/eslint.config.js",
     "test:parser": "node tests/parser-search-smoke.mjs",
+    "test:smoke": "node tests/app-smoke.mjs",
+    "test": "npm run test:parser && npm run test:smoke",
     "stylelint": "stylelint \"config/tailwind-input.css\" --config ./config/.stylelintrc.json",
     "stylelint:fix": "stylelint \"config/tailwind-input.css\" --fix --config ./config/.stylelintrc.json"
   },
@@ -24,6 +27,8 @@
     "stylelint-config-standard": "^40.0.0",
     "stylelint-no-unsupported-browser-features": "^8.1.1",
     "tailwindcss": "^4.2.2",
+    "workbox-build": "^7.4.1",
+    "workbox-window": "^7.4.1",
     "ws": "^8.20.0"
   },
   "browserslist": [

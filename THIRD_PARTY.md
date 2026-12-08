@@ -21,6 +21,13 @@
 - **许可证：** MIT；见 [对应版本的 LICENSE](public/js/pretext/LICENSE)。
 - **npm 包校验值（SHA-512）：** `sha512-BxKiDMxWJhyzL8asvcgg3T9YnUU7OUFsKO8oRaR2SYAPX4Sh2wM9gqTBjrBaZ4fnl84cEQ8czC0Q1M83z3chsA==`
 
+### workbox-window · 7.4.1
+
+- **上游：** [GoogleChrome/workbox](https://github.com/GoogleChrome/workbox)，[npm 7.4.1](https://www.npmjs.com/package/workbox-window/v/7.4.1)
+- **仓库文件：** [workbox-window.prod.mjs](public/js/vendor/workbox-window.prod.mjs) 对应 npm 包的 `package/build/workbox-window.prod.mjs`，逐字节一致，未修改。
+- **用途：** PWA Service Worker 注册与更新生命周期管理，仅在 [pwa-helper.js](public/js/pwa-helper.js) 内加载。
+- **许可证：** MIT；见 [对应版本的 LICENSE](public/js/vendor/workbox-window.LICENSE)。
+
 ## 字体
 
 - [汉字拼音体.woff2](public/汉字拼音体.woff2)，字体内部名称 `Hanzi-Pinyin-Font`。同名候选 [parlr/hanzi-pinyin-font](https://github.com/parlr/hanzi-pinyin-font) 的 [现存 WOFF2 文件](https://github.com/parlr/hanzi-pinyin-font/blob/f1d81c871036fac348fbac5cf33f52ce5b721ae9/Hanzi-Pinyin-Font.top.woff2) 与本地文件校验值不同，来源版本和再分发许可待核对。

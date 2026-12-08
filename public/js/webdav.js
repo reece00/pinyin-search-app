@@ -2,6 +2,7 @@ import { trace } from './ui-utils.js'
 import { createWebDavBackup, restoreWebDavBackup, validateWebDavBackup } from './backup-storage.js'
 
 const endpointKey = 'addressBookWebDavEndpoint'
+const defaultEndpoint = 'https://192.168.12.100:8087/'
 const backupFile = 'pinyin-search-app_localStorage.txt'
 
 function parseEndpoint(value) {
@@ -16,7 +17,7 @@ function parseEndpoint(value) {
 
 export function configureWebDav() {
   try {
-    const value = prompt('请输入 WebDAV 文件夹地址（不含备份文件名或登录信息）。留空可清除当前地址。', localStorage.getItem(endpointKey) || '')
+    const value = prompt('请输入 WebDAV 文件夹地址（不含备份文件名或登录信息）。留空可恢复默认地址。', localStorage.getItem(endpointKey) || defaultEndpoint)
     if (value === null) return null
     if (!value.trim()) {
       localStorage.removeItem(endpointKey)
@@ -66,8 +67,7 @@ async function runWebDavSync(mode, saveDraft) {
   busy = true
   try {
     const saved = localStorage.getItem(endpointKey)
-    const base = saved ? parseEndpoint(saved) : configureWebDav()
-    if (!base) return
+    const base = parseEndpoint(saved || defaultEndpoint)
     const url = new URL(backupFile, base)
     if (mode === 'restore') {
       const response = await checkedRequest('GET', url)
