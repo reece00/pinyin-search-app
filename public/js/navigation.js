@@ -2,6 +2,7 @@
 const historyKey = 'pinyinLayer';
 let active = null;
 let historyBackPending = false;
+let closeWatcher = null;
 let layers;
 
 function entryLayer() {
@@ -21,16 +22,38 @@ function popEntry() {
   window.history.back();
 }
 
+function stopWatchingClose() {
+  closeWatcher?.destroy();
+  closeWatcher = null;
+}
+
 function dismissActive() {
   const layer = active;
   active = null;
+  stopWatchingClose();
   if (layer) layers[layer].dismiss();
+}
+
+function dismissAndPop() {
+  dismissActive();
+  popEntry();
+}
+
+function watchNativeClose(layer) {
+  // 文件弹窗本身会响应系统返回；其余两层使用同一类原生关闭请求。
+  if (layer === 'files' || typeof window.CloseWatcher !== 'function') return;
+  const watcher = new window.CloseWatcher();
+  closeWatcher = watcher;
+  watcher.addEventListener('close', () => {
+    if (active === layer && closeWatcher === watcher) dismissAndPop();
+  }, { once: true });
 }
 
 export function layerOpened(layer) {
   if (active !== layer) {
     dismissActive();
     active = layer;
+    watchNativeClose(layer);
   }
   syncEntry();
 }
@@ -38,6 +61,7 @@ export function layerOpened(layer) {
 export function layerClosed(layer) {
   if (active !== layer) return;
   active = null;
+  stopWatchingClose();
   popEntry();
 }
 
@@ -62,12 +86,11 @@ export function initNavigation(handlers) {
   });
 
   document.addEventListener('keydown', event => {
-    // 原生文件弹窗自行处理 Esc 和平台关闭请求。
-    if (event.key !== 'Escape' || !active || active === 'files' || event.defaultPrevented) return;
+    // 不支持 CloseWatcher 的浏览器仍可用 Esc；原生文件弹窗不参与兜底。
+    if (event.key !== 'Escape' || !active || active === 'files' || closeWatcher || event.defaultPrevented) return;
     if (event.target instanceof HTMLSelectElement) return;
     event.preventDefault();
-    dismissActive();
-    popEntry();
+    dismissAndPop();
   });
 
   // 重新加载总是从正文开始。
