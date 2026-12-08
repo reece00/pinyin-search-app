@@ -19,17 +19,18 @@
   </script>
 
   <!-- PWA相关meta标签 -->
-  <meta name="description" content="一个便捷的地址首字母搜索和管理工具">
+  <meta name="description" content="一个便捷的拼音首字母快速搜索笔记工具">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9fafb">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1f2937">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="地址备忘录">
+  <meta name="apple-mobile-web-app-title" content="拼音笔记">
 
 
   <!-- manifest.json -->
   <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 
   <script>
     window.APP_BUILD_TIME = "{{BUILD_TIME}}";
@@ -38,7 +39,7 @@
 
   <!-- 自定义字体导入统一到 styles.css -->
 
-  <title>地址首字母搜索备忘录</title>
+  <title>快速拼音笔记</title>
 
   <!-- pinyin-pro 拼音转换库按需加载（移除同步引入以优化首屏） -->
 
@@ -46,8 +47,8 @@
   <link rel="stylesheet" href="css/tailwind.css">
   <!-- 引入外部样式文件（在 Tailwind 之后，确保自定义样式覆盖） -->
   <link rel="stylesheet" href="css/styles.css">
-  <!-- 空图标占位，避免浏览器请求 /favicon.ico 报错 -->
-  <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y2bYp0AAAAASUVORK5CYII=">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
 <body class="no-custom-font font-sans flex flex-col h-[100dvh] overflow-hidden">
 
@@ -59,15 +60,15 @@
       <div id="filename-bar" class="p-2 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
         <div id="filename-display" class="text-sm text-gray-700 dark:text-gray-300 truncate text-center">新备忘录 1</div>
       </div>
-      <textarea id="memo-editor" class="w-full flex-1 p-4 bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 focus:border-primary focus:ring focus:ring-blue-200 focus:outline-none resize-none text-dark dark:text-gray-100" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="请输入地址和备注，格式如下：
-        地址1
-        备注1
-        备注2
+      <textarea id="memo-editor" class="w-full flex-1 p-4 bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 focus:border-primary focus:ring focus:ring-blue-200 focus:outline-none resize-none text-dark dark:text-gray-100" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="请输入笔记标题和正文，格式如下：
+        标题1
+        内容1
+        内容2
 
-        地址2
-        备注1
+        标题2
+        内容1
 
-        （地址和备注之间用空行分隔，地址放在第一行，备注放在后续行）"></textarea>
+        （段落之间用空行分隔，标题放在第一行，正文放在后续行）"></textarea>
     </div>
 
     <!-- 搜索结果页面 (初始隐藏) -->
@@ -112,7 +113,7 @@
         <input
           type="text"
           id="search-input"
-          placeholder="输入地址首字母搜索（如'bjs'查北京）"
+          placeholder="输入标题首字母搜索（如'dsbj'查读书笔记）"
           class="w-full pl-4 pr-10 py-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-dark dark:text-gray-100 focus:border-primary focus:ring focus:ring-blue-200 focus:outline-none"
           autocapitalize="off"
           autocorrect="off"
