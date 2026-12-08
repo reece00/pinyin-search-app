@@ -39,13 +39,29 @@ function dismissAndPop() {
   popEntry();
 }
 
+function handleBeforeDismiss() {
+  return !!active && layers[active].beforeDismiss?.() === true;
+}
+
 function watchNativeClose(layer) {
   // 文件弹窗本身会响应系统返回；其余两层使用同一类原生关闭请求。
   if (layer === 'files' || typeof window.CloseWatcher !== 'function') return;
   const watcher = new window.CloseWatcher();
   closeWatcher = watcher;
+  watcher.addEventListener('cancel', event => {
+    if (event.cancelable && closeWatcher === watcher && handleBeforeDismiss()) {
+      event.preventDefault();
+    }
+  });
   watcher.addEventListener('close', () => {
-    if (active === layer && closeWatcher === watcher) dismissAndPop();
+    if (active !== layer || closeWatcher !== watcher) return;
+    if (handleBeforeDismiss()) {
+      // 不可取消的关闭请求仍先收键盘，为下一次返回重建监听。
+      stopWatchingClose();
+      watchNativeClose(layer);
+      return;
+    }
+    dismissAndPop();
   }, { once: true });
 }
 
@@ -78,6 +94,10 @@ export function initNavigation(handlers) {
     }
     const next = entryLayer();
     if (next === active) return;
+    if (!next && handleBeforeDismiss()) {
+      syncEntry();
+      return;
+    }
     dismissActive();
     if (next && (!Object.hasOwn(layers, next) || layers[next].restore() === false)) {
       // 刷新后搜索词已不在内存里，不恢复空的搜索层。
@@ -90,7 +110,7 @@ export function initNavigation(handlers) {
     if (event.key !== 'Escape' || !active || active === 'files' || closeWatcher || event.defaultPrevented) return;
     if (event.target instanceof HTMLSelectElement) return;
     event.preventDefault();
-    dismissAndPop();
+    if (!handleBeforeDismiss()) dismissAndPop();
   });
 
   // 重新加载总是从正文开始。

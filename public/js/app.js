@@ -85,6 +85,36 @@ function syncViewportHeight() {
   });
 }
 
+// 用输入框聚焦时的可视高度判断软键盘，不把仅聚焦或浏览器工具栏当成键盘。
+function trackSearchKeyboard(input) {
+  const viewport = window.visualViewport;
+  const visibleHeight = () => viewport ? viewport.height * viewport.scale : window.innerHeight;
+  let fullHeight = visibleHeight();
+  let focusWidth = window.innerWidth;
+
+  const updateHeight = () => {
+    if (window.innerWidth !== focusWidth) {
+      focusWidth = window.innerWidth;
+      fullHeight = visibleHeight();
+    } else {
+      fullHeight = Math.max(fullHeight, visibleHeight());
+    }
+  };
+  input.addEventListener('focus', updateHeight);
+  viewport?.addEventListener('resize', updateHeight);
+  window.addEventListener('resize', updateHeight);
+
+  return () => {
+    if (document.activeElement !== input) return false;
+    const keyboardHeight = navigator.virtualKeyboard?.boundingRect?.height ?? 0;
+    const viewportIsShorter = window.matchMedia('(any-pointer: coarse)').matches &&
+      window.innerWidth === focusWidth && fullHeight - visibleHeight() >= 96;
+    if (keyboardHeight <= 0 && !viewportIsShorter) return false;
+    input.blur();
+    return true;
+  };
+}
+
 // 处理编辑器输入
 function handleEditorInput() {
   // 自动保存
@@ -494,6 +524,7 @@ function initApp() {
   bindEvents();
   initNavigation({
     search: {
+      beforeDismiss: trackSearchKeyboard(elements.searchInput),
       restore: () => search.restoreSearchLayer(elements),
       dismiss: () => {
         search.clearSearchInput(elements);
