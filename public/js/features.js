@@ -1,4 +1,4 @@
-import { appData, updateState, saveDataToLocalStorage } from './app-data.js'
+import { appData, updateState, saveDataToLocalStorage, saveCurrentFile } from './app-data.js'
 import { showToast, trace } from './ui-utils.js'
 
 function createNewFile(elements) {
@@ -21,8 +21,8 @@ function createNewFile(elements) {
   showToast('新文件已创建', elements)
 }
 
-function openFile(filename, elements) {
-  if (!appData.files[filename]) return
+function openFile(filename, elements, { preserveDraft = false } = {}) {
+  if (!appData.files[filename]) return false
 
   const doOpen = () => {
     const newFiles = { ...appData.files };
@@ -51,12 +51,14 @@ function openFile(filename, elements) {
   }
 
   if (appData.currentFile && appData.isModified) {
-    if (confirm('当前文件有未保存的更改，是否继续？')) {
-      doOpen()
-    }
-  } else {
-    doOpen()
+    const message = preserveDraft
+      ? '当前文件有未保存的更改，是否保存并切换到搜索结果所在文件？'
+      : '当前文件有未保存的更改，是否继续？'
+    if (!confirm(message)) return false
+    if (preserveDraft) saveCurrentFile(elements)
   }
+  doOpen()
+  return true
 }
 
 function handleNewFile(elements) {
@@ -284,15 +286,23 @@ async function loadPinyinPro() {
 
 function parseAddressContent(content) {
   if (!content) return []
-  const addressBlocks = content.split(/\r?\n\r?\n+/).filter(block => block.trim())
-  return addressBlocks.map(block => {
-    const lines = block.split(/\r?\n/).filter(line => line.trim())
-    if (lines.length === 0) return null
-    const address = lines[0].trim()
-    const notes = lines.slice(1).join('\n').trim()
-    if (lines.length === 1) { return null }
-    return { address, notes, pinyinIndex: generatePinyinIndex(address) }
-  }).filter(item => item !== null)
+  // 文本框将 CRLF 规范成 LF，搜索定位使用相同的字符索引。
+  const parts = content.replace(/\r\n?/g, '\n').split(/(\n{2,})/)
+  const entries = []
+  let offset = 0
+  for (const part of parts) {
+    const blockStart = offset
+    offset += part.length
+    const heading = /^[^\n]*\S[^\n]*/m.exec(part)
+    if (!heading) continue
+    const address = heading[0].trim()
+    const notes = part.slice(heading.index + heading[0].length).split('\n')
+      .filter(line => line.trim()).join('\n').trim()
+    if (!notes) continue
+    const addressOffset = blockStart + heading.index + heading[0].length - heading[0].trimStart().length
+    entries.push({ address, notes, addressOffset, pinyinIndex: generatePinyinIndex(address) })
+  }
+  return entries
 }
 
 function generatePinyinIndex(address) {
@@ -430,7 +440,9 @@ function buildHighlightFragment(text, query) {
 }
 
 function renderSearchResults(results, elements) {
-  elements.searchResultsList.innerHTML = ''
+  const list = elements.searchResultsList
+  list.replaceChildren(elements.noResultsMessage)
+  elements.noResultsMessage.classList.toggle('hidden', results.length > 0)
   const query = appData.searchQuery
   elements.resultsCount.textContent = `已找到${results.length}项`
   results.forEach(item => {
@@ -460,14 +472,14 @@ function renderSearchResults(results, elements) {
     resultItem.appendChild(addressTitle)
     resultItem.appendChild(notesContent)
     resultItem.addEventListener('click', async () => {
-      if (item.sourceFile) {
-        openFile(item.sourceFile, elements)
-        showEditorPage(elements)
-        elements.memoEditor.focus()
-        await scrollToAddress(item.address, elements)
-      }
+      if (!item.sourceFile) return
+      if (item.sourceFile !== appData.currentFile &&
+          !openFile(item.sourceFile, elements, { preserveDraft: true })) return
+      showEditorPage(elements)
+      elements.memoEditor.focus()
+      await scrollToAddress(item, elements)
     })
-    elements.searchResultsList.appendChild(resultItem)
+    list.appendChild(resultItem)
   })
 }
 
@@ -486,71 +498,42 @@ function showEditorPage(elements) {
   if (elements.searchResultsCloseContainer) { elements.searchResultsCloseContainer.classList.add('hidden') }
 }
 
-async function scrollToAddress(address, elements) {
+async function scrollToAddress({ address, addressOffset, sourceFile }, elements) {
   const editor = elements.memoEditor
-  if (!editor || !address) return
+  if (!editor || !address ||
+      editor.value.slice(addressOffset, addressOffset + address.length) !== address) return
 
   const content = editor.value
-  const lines = content.split('\n')
-  let targetLogicalLine = -1
-  let charIndex = 0
+  const lineStart = addressOffset === 0 ? 0 : content.lastIndexOf('\n', addressOffset - 1) + 1
+  const textBefore = content.slice(0, lineStart)
+  const pretext = await loadPretext()
+  if (appData.currentFile !== sourceFile || editor.value !== content ||
+      elements.editorPage.classList.contains('hidden')) return
 
-  for (let i = 0; i < lines.length; i++) {
-    const indexInLine = lines[i].indexOf(address)
-    if (indexInLine !== -1) {
-      targetLogicalLine = i
-      charIndex += indexInLine
-      break
-    }
-    charIndex += lines[i].length + 1
+  const style = window.getComputedStyle(editor)
+  const fontSize = parseFloat(style.fontSize)
+  const font = `${style.fontWeight} ${fontSize}px ${style.fontFamily}`
+  const width = editor.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+  const paddingTop = parseFloat(style.paddingTop)
+  const lineHeight = parseFloat(style.lineHeight) || fontSize * 1.5
+  let targetScrollTop
+  if (pretext) {
+    const prepared = pretext.prepare(textBefore, font, { whiteSpace: 'pre-wrap' })
+    const layoutResult = pretext.layout(prepared, width, lineHeight)
+    targetScrollTop = layoutResult.height - editor.clientHeight / 2 + lineHeight / 2 + paddingTop
+  } else {
+    const avgLineHeight = editor.scrollHeight / content.split('\n').length
+    const lineIndex = textBefore.split('\n').length - 1
+    targetScrollTop = avgLineHeight * lineIndex - editor.clientHeight / 2 + avgLineHeight / 2
   }
 
-  if (targetLogicalLine !== -1) {
-    const style = window.getComputedStyle(editor)
-    const fontSize = parseFloat(style.fontSize)
-    const fontFamily = style.fontFamily
-    const fontWeight = style.fontWeight
-    const font = `${fontWeight} ${fontSize}px ${fontFamily}`
-    const width = editor.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-    const paddingTop = parseFloat(style.paddingTop)
-
-    let lineHeight = parseFloat(style.lineHeight)
-    if (isNaN(lineHeight)) {
-      // 这里的 1.5 需要与 styles.css 中的保持一致
-      lineHeight = fontSize * 1.5
-    }
-
-    const pretext = await loadPretext()
-    let targetScrollTop = 0
-
-    if (pretext) {
-      // 方案：计算目标逻辑行之前所有完整行的高度
-      // 如果目标在第 10 行，我们测量前 9 行的文本，并加上它们最后的换行符
-      const textBefore = lines.slice(0, targetLogicalLine).join('\n') + (targetLogicalLine > 0 ? '\n' : '')
-      const prepared = pretext.prepare(textBefore, font, { whiteSpace: 'pre-wrap' })
-      const layoutResult = pretext.layout(prepared, width, lineHeight)
-
-      // 居中计算：目标位置 = 之前的总高度 - 编辑器高度的一半 + 当前行高的一半
-      // 这里 layoutResult.height 恰好是目标逻辑行顶部的 Y 坐标
-      targetScrollTop = layoutResult.height - (editor.clientHeight / 2) + (lineHeight / 2) + paddingTop
-    } else {
-      const totalLines = lines.length
-      const avgLineHeight = editor.scrollHeight / totalLines
-      targetScrollTop = (avgLineHeight * targetLogicalLine) - (editor.clientHeight / 2) + (avgLineHeight / 2)
-    }
-
-    targetScrollTop = Math.max(0, targetScrollTop)
-
-    // 设置光标并聚焦
-    editor.focus()
-    editor.setSelectionRange(charIndex, charIndex)
-
-    // 执行滚动
-    editor.scrollTop = targetScrollTop
-    requestAnimationFrame(() => {
-      editor.scrollTop = targetScrollTop
-    })
-  }
+  targetScrollTop = Math.max(0, targetScrollTop)
+  editor.setSelectionRange(addressOffset, addressOffset)
+  editor.scrollTop = targetScrollTop
+  requestAnimationFrame(() => {
+    if (appData.currentFile === sourceFile && editor.value === content &&
+        !elements.editorPage.classList.contains('hidden')) editor.scrollTop = targetScrollTop
+  })
 }
 
 function clearSearchInput(elements) {
@@ -599,7 +582,10 @@ function performSearch(elements) {
   let allAddresses = []
   Object.keys(appData.files).forEach(fileName => {
     const file = appData.files[fileName]
-    const fileAddresses = parseAddressContent(file.content)
+    const content = fileName === appData.currentFile && appData.isModified
+      ? elements.memoEditor.value
+      : file.content
+    const fileAddresses = parseAddressContent(content)
     fileAddresses.forEach(address => { address.sourceFile = fileName })
     allAddresses = allAddresses.concat(fileAddresses)
   })

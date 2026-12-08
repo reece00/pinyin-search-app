@@ -89,15 +89,13 @@
         <!-- 搜索结果列表容器 -->
         <div id="search-results-list" class="space-y-3 overflow-y-auto flex-1 h-full min-h-0 bg-gray-100 dark:bg-gray-900">
           <!-- 搜索结果将通过JS动态生成 -->
+          <section id="no-results-message" class="hidden text-center py-10" role="status">
+            <p class="text-gray-500 dark:text-gray-400">未找到匹配的地址</p>
+            <p class="text-gray-400 dark:text-gray-500 text-sm mt-2">
+              建议：尝试其他关键词，或检查输入是否正确
+            </p>
+          </section>
         </div>
-
-        <!-- 未找到结果提示 -->
-      <div id="no-results-message" class="hidden text-center py-10">
-        <p class="text-gray-500 dark:text-gray-400">未找到匹配的地址</p>
-        <p class="text-gray-400 dark:text-gray-500 text-sm mt-2">
-          建议：尝试其他关键词，或检查输入是否正确
-        </p>
-      </div>
       </div>
 
       <!-- 关闭按钮放在右下角 -->

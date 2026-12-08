@@ -143,6 +143,14 @@ html, body {
   position: relative;
 }
 
+/* 滚到底时保留关闭按钮所需的空间，不覆盖末条结果。 */
+#search-results-list:has(> div)::after {
+  content: '';
+  display: block;
+  height: 4rem;
+  pointer-events: none;
+}
+
 .dark #search-results-list {
   box-shadow: inset 0 1px 3px rgba(255, 255, 255, 0.05);
 }
@@ -341,7 +349,7 @@ input[type="password"]:focus {
   }
 
   #memo-editor {
-    padding: 8px 10px;
+    padding: 10px 8px 8px;
   }
 
   .app-footer {
