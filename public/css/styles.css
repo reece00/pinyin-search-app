@@ -313,3 +313,78 @@ input[type="password"]:focus {
 #mini-toast.hidden {
   display: none;
 }
+
+/* 字号设置仅作用于正文和结果卡片，标准档沿用原样式。 */
+:root[data-text-size="small"] {
+  --memo-font-size: 0.875rem;
+  --result-note-font-size: 0.8125rem;
+}
+
+:root[data-text-size="large"] {
+  --memo-font-size: 1.125rem;
+  --result-note-font-size: 1rem;
+}
+
+:root:is([data-text-size="small"], [data-text-size="large"]) #memo-editor,
+:root:is([data-text-size="small"], [data-text-size="large"]) #search-results-list h3 {
+  font-size: var(--memo-font-size);
+}
+
+:root:is([data-text-size="small"], [data-text-size="large"]) #search-results-list .text-sm {
+  font-size: var(--result-note-font-size);
+}
+
+/* 窄屏减少叠加留白，不改字号和底部操作按钮。 */
+@media (max-width: 639px) {
+  .app-content {
+    padding: 8px 10px 6px;
+  }
+
+  #memo-editor {
+    padding: 8px 10px;
+  }
+
+  .app-footer {
+    padding: 8px 10px 10px;
+  }
+
+  .app-footer-controls {
+    gap: 8px;
+  }
+
+  .app-footer-controls > .search-field {
+    margin-block: 0;
+  }
+
+  #search-input {
+    min-height: 44px;
+    padding: 8px 10px;
+  }
+
+  .search-field:has(#clear-input-btn:not(.hidden)) #search-input {
+    padding-inline-end: calc(2em + 2.75rem);
+  }
+
+  /* 计数独占紧凑一行，字体放大时也不会遮住首条。 */
+  .search-results-count-bar {
+    position: static;
+    align-self: flex-end;
+    flex: none;
+    margin: 0 4px 4px;
+  }
+
+  #results-count {
+    display: inline-block;
+    padding: 2px 10px;
+  }
+
+  #search-results-list {
+    height: auto;
+    margin-top: 0;
+    padding: 4px;
+  }
+
+  #no-results-message {
+    padding-block: 16px;
+  }
+}

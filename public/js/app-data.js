@@ -1,3 +1,5 @@
+const textSizes = ['small', 'standard', 'large'];
+
 const appData = {
   files: {},
   currentFile: null,
@@ -6,6 +8,8 @@ const appData = {
   autoSaveTimer: null,
   isModified: false,
   autoSaveEnabled: true,
+  showFilename: true,
+  textSize: 'standard',
   autoScrollOnOpen: true, // 默认开启加载后自动滚动到底部
   passwordModeEnabled: false, // 默认关闭英文键盘模式
   darkMode: 'system', // 暗色模式：'system' | 'light' | 'dark'
@@ -56,6 +60,12 @@ function loadDataFromLocalStorage() {
   if (savedSettings) {
     try {
       const s = JSON.parse(savedSettings);
+      if (textSizes.includes(s.textSize)) {
+        appData.textSize = s.textSize;
+      }
+      if (typeof s.showFilename === 'boolean') {
+        appData.showFilename = s.showFilename;
+      }
       if (typeof s.autoScrollOnOpen === 'boolean') {
         appData.autoScrollOnOpen = s.autoScrollOnOpen;
       }
@@ -78,6 +88,8 @@ function saveDataToLocalStorage() {
 
 function saveSettingsToLocalStorage() {
   const settings = {
+    showFilename: appData.showFilename,
+    textSize: appData.textSize,
     autoScrollOnOpen: appData.autoScrollOnOpen,
     passwordModeEnabled: appData.passwordModeEnabled,
     darkMode: appData.darkMode,
@@ -142,6 +154,7 @@ function setDarkMode(mode) {
 
 export {
   appData,
+  textSizes,
   updateState,
   subscribe,
   loadDataFromLocalStorage,

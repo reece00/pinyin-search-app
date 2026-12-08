@@ -1,6 +1,6 @@
 // 导入各模块
 import {
-  appData, updateState, subscribe, loadDataFromLocalStorage,
+  appData, textSizes, updateState, subscribe, loadDataFromLocalStorage,
   saveCurrentFile, initDarkMode, setDarkMode
 } from './app-data.js';
 import { files, search } from './features.js';
@@ -250,6 +250,9 @@ function setupEditorSwipe() {
       saveCurrentFile(elements);
       showToast('已保存', elements);
     },
+    menuShowFilenameBtn: () => {
+      updateState({ showFilename: !appData.showFilename }, { saveSettings: true });
+    },
     menuScrollOnOpenBtn: () => {
       updateState({ autoScrollOnOpen: !appData.autoScrollOnOpen }, { saveSettings: true });
     },
@@ -307,6 +310,12 @@ function setupEditorSwipe() {
       });
     }
   });
+  elements.menuTextSizeSelect?.addEventListener('change', ({ currentTarget }) => {
+    const textSize = currentTarget.value;
+    if (textSizes.includes(textSize)) {
+      updateState({ textSize }, { saveSettings: true });
+    }
+  });
   elements.searchInput.addEventListener('input', () => search.handleSearchInput(elements));
   elements.searchInput.addEventListener('focus', () => search.handleSearchFocus(elements));
   elements.clearInputBtn.addEventListener('click', () => search.clearSearchInput(elements));
@@ -333,6 +342,21 @@ function setupUIObservers() {
   const darkModeLabels = { system: '自动', light: '浅色', dark: '深色' };
 
   const updateUI = (patch) => {
+    if ('showFilename' in patch) {
+      elements.filenameBar?.classList.toggle('hidden', !patch.showFilename);
+      elements.menuShowFilenameBtn?.setAttribute('aria-pressed', String(patch.showFilename));
+      if (elements.menuShowFilenameVal) {
+        elements.menuShowFilenameVal.textContent = patch.showFilename ? '开' : '关';
+      }
+    }
+
+    if ('textSize' in patch) {
+      document.documentElement.dataset.textSize = patch.textSize;
+      if (elements.menuTextSizeSelect) {
+        elements.menuTextSizeSelect.value = patch.textSize;
+      }
+    }
+
     // 自动滚底部标签
     if ('autoScrollOnOpen' in patch) {
       if (elements.menuScrollOnOpenVal) {
@@ -371,6 +395,8 @@ function setupUIObservers() {
 
   // 初始同步 UI
   updateUI({
+    showFilename: appData.showFilename,
+    textSize: appData.textSize,
     autoScrollOnOpen: appData.autoScrollOnOpen,
     passwordModeEnabled: appData.passwordModeEnabled,
     darkMode: appData.darkMode,
@@ -398,6 +424,9 @@ function initApp() {
     scrollBottomButton: document.getElementById('scroll-bottom-btn'),
     secondaryMenuBtn: document.getElementById('secondary-menu-btn'),
     secondaryMenu: document.getElementById('secondary-menu'),
+    menuShowFilenameBtn: document.getElementById('menu-show-filename-btn'),
+    menuShowFilenameVal: document.getElementById('menu-show-filename-val'),
+    menuTextSizeSelect: document.getElementById('menu-text-size-select'),
     menuScrollOnOpenBtn: document.getElementById('menu-scroll-on-open-btn'),
     menuPasswordModeBtn: document.getElementById('menu-password-mode-btn'),
     menuRenameFileBtn: document.getElementById('menu-rename-file-btn'),
@@ -429,6 +458,7 @@ function initApp() {
     noResultsMessage: document.getElementById('no-results-message'),
     autoSaveIndicator: document.getElementById('auto-save-indicator'),
     actionButtonsContainer: document.getElementById('action-buttons-container'),
+    filenameBar: document.getElementById('filename-bar'),
     filenameDisplay: document.getElementById('filename-display'),
 
   };

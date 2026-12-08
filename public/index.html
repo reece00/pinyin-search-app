@@ -58,10 +58,10 @@
 <body class="bg-gray-50 dark:bg-gray-800 text-dark dark:text-gray-100 no-custom-font font-sans flex flex-col h-[100dvh] overflow-hidden">
 
   <!-- 主要内容区域 -->
-  <main class="flex-1 p-4 overflow-hidden flex flex-col min-h-0 h-0">
+  <main class="app-content flex-1 p-4 overflow-hidden flex flex-col min-h-0 h-0">
     <!-- 文本编辑器页面 -->
     <div id="editor-page" class="flex-1 flex flex-col min-h-0 h-full">
-      <!-- 文件名显示（隐藏） -->
+      <!-- 当前文件名 -->
       <div id="filename-bar" class="p-2 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
         <div id="filename-display" class="text-sm text-gray-700 dark:text-gray-300 truncate text-center">新备忘录 1</div>
       </div>
@@ -82,7 +82,7 @@
       <!-- 搜索结果列表容器 -->
       <div class="relative flex-1 flex flex-col min-h-0 h-full">
         <!-- 结果计数显示在右上角 -->
-        <div class="absolute top-2 right-2 z-10">
+        <div class="search-results-count-bar absolute top-2 right-2 z-10">
           <span id="results-count" class="text-base bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 px-4 py-2 rounded-full font-normal shadow-sm">已找到 0 项</span>
         </div>
 
@@ -113,10 +113,10 @@
   </main>
 
   <!-- 底部功能区 -->
-  <footer class="bg-white dark:bg-gray-800 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] p-4 flex-none z-10">
-    <div class="flex flex-col space-y-4">
+  <footer class="app-footer bg-white dark:bg-gray-800 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] p-4 flex-none z-10">
+    <div class="app-footer-controls flex flex-col space-y-4">
       <!-- 搜索框 -->
-      <div class="relative">
+      <div class="search-field relative">
         <input
           type="text"
           id="search-input"
@@ -159,6 +159,18 @@
                   <span>外观</span>
                   <span id="menu-dark-mode-val" class="text-xs text-gray-400">自动</span>
                 </button>
+                <button id="menu-show-filename-btn" type="button" aria-pressed="true" class="w-full py-2 px-3 text-sm rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-dark dark:text-gray-100 flex items-center justify-between">
+                  <span>显示文件名</span>
+                  <span id="menu-show-filename-val" aria-hidden="true" class="text-xs text-gray-400">开</span>
+                </button>
+                <div class="w-full py-2 px-3 text-sm rounded-lg text-dark dark:text-gray-100 flex items-center justify-between">
+                  <label for="menu-text-size-select">文本字号</label>
+                  <select id="menu-text-size-select" class="rounded-md bg-gray-100 dark:bg-gray-700 px-2 py-1 text-sm">
+                    <option value="small">小</option>
+                    <option value="standard" selected>标准</option>
+                    <option value="large">大</option>
+                  </select>
+                </div>
                 <button id="menu-scroll-on-open-btn" class="w-full py-2 px-3 text-sm rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-dark dark:text-gray-100 flex items-center justify-between">
                   <span>加载后滚底部</span>
                   <span id="menu-scroll-on-open-val" class="text-xs text-gray-400">开</span>
