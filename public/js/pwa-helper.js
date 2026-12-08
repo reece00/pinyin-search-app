@@ -153,11 +153,21 @@ export function getSWStatus() {
 let autoExitTimer = null;
 let hiddenAtMs = null;
 
-export function initAutoExit(mins, exitCallback) {
-  if (mins <= 0) return;
+export function initAutoExit(minsOrGetter, exitCallback) {
+  const getMins = typeof minsOrGetter === 'function' ? minsOrGetter : () => minsOrGetter;
 
   document.addEventListener('visibilitychange', () => {
+    const mins = Number(getMins()) || 0;
     const now = Date.now();
+    if (mins <= 0) {
+      if (autoExitTimer) {
+        clearTimeout(autoExitTimer);
+        autoExitTimer = null;
+      }
+      hiddenAtMs = null;
+      return;
+    }
+
     if (document.visibilityState === 'hidden') {
       hiddenAtMs = now;
       if (autoExitTimer) {

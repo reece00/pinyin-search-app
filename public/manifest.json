@@ -1,5 +1,4 @@
 {
-  "id": "./",
   "name": "快速拼音笔记",
   "short_name": "拼音笔记",
   "description": "一个便捷的拼音首字母快速搜索笔记工具",
@@ -32,12 +31,6 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
-    },
-    {
-      "src": "icons/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
     }
   ]
 }

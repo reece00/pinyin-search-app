@@ -54,7 +54,15 @@ function updateState(patch, options = {}) {
 function loadDataFromLocalStorage() {
   const savedData = localStorage.getItem('addressBookData');
   if (savedData) {
-    appData.files = JSON.parse(savedData);
+    try {
+      const parsed = JSON.parse(savedData);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        appData.files = parsed;
+      }
+    } catch (err) {
+      console.error('本地备忘录数据解析失败，已跳过损坏数据:', err);
+      appData.files = {};
+    }
   }
   const savedSettings = localStorage.getItem('addressBookSettings');
   if (savedSettings) {

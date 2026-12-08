@@ -96,7 +96,7 @@ function handleDeleteFile(filename, elements) {
     if (confirm(`删除"${filename}"后，所有内容将丢失`)) {
       const newFiles = { ...appData.files }
       delete newFiles[filename]
-      updateState({ files: newFiles }, { saveData: true })
+      updateState({ files: newFiles, currentFile: null, isModified: false }, { saveData: true })
 
       const recentFiles = Object.keys(newFiles).sort((a, b) => newFiles[b].lastModified - newFiles[a].lastModified)
       if (recentFiles.length > 0) {

@@ -382,6 +382,10 @@ function setupUIObservers() {
   const darkModeLabels = { system: '自动', light: '浅色', dark: '深色' };
 
   const updateUI = (patch) => {
+    if ('currentFile' in patch && elements.filenameDisplay) {
+      elements.filenameDisplay.textContent = patch.currentFile || '';
+    }
+
     if ('showFilename' in patch) {
       elements.filenameBar?.classList.toggle('hidden', !patch.showFilename);
       elements.menuShowFilenameBtn?.setAttribute('aria-pressed', String(patch.showFilename));
@@ -569,9 +573,7 @@ function initApp() {
         setTimeout(() => syncViewportHeight(), 120);
       }
     });
-    if (appData.autoExitMinutes > 0) {
-      initAutoExit(appData.autoExitMinutes, handleExit);
-    }
+    initAutoExit(() => appData.autoExitMinutes, handleExit);
   }
 
   // 始终尝试注册或清理 SW (内部会判断 PWA/Debug 状态)
