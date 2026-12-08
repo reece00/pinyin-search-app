@@ -6,9 +6,12 @@ globalThis.localStorage = {
 Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'node-test' }, configurable: true })
 Object.defineProperty(globalThis, 'location', { value: { href: 'http://localhost:8080/', hostname: 'localhost', search: '?debug=true' }, configurable: true })
 globalThis.pinyinPro = {
-  pinyin(text) {
+  match(text, query) {
     const map = { 北: 'b', 京: 'j', 朝: 'c', 阳: 'y', 海: 'h', 淀: 'd' }
-    return String(text || '').split('').map(ch => map[ch] || 'x')
+    const initials = String(text || '').split('').map(ch => map[ch] || '').join('')
+    const idx = initials.indexOf(String(query || '').toLowerCase())
+    if (idx === -1) return null
+    return Array.from({ length: query.length }, (_, i) => idx + i)
   }
 }
 
@@ -31,8 +34,8 @@ const parsedSingle = __test__.parseAddressContent(inputSingle, 'single')
 record('单行块过滤', parsedSingle.length === 0, `actual=${parsedSingle.length}`)
 
 const items = [
-  { address: '朝阳路1号', notes: '备注A', pinyinIndex: __test__.generatePinyinIndex('朝阳路1号') },
-  { address: '海淀路2号', notes: '备注B', pinyinIndex: __test__.generatePinyinIndex('海淀路2号') }
+  { address: '朝阳路1号', notes: '备注A' },
+  { address: '海淀路2号', notes: '备注B' }
 ]
 
 const hitChinese = __test__.searchAddresses(items, '朝阳')

@@ -1,9 +1,7 @@
 let pinyinLib = null
-const pinyinCache = new Map()
 
 export function setPinyinLib(lib) {
   pinyinLib = lib
-  pinyinCache.clear()
 }
 
 function parseAddressContent(content) {
@@ -22,34 +20,19 @@ function parseAddressContent(content) {
       .filter(line => line.trim()).join('\n').trim()
     if (!notes) continue
     const addressOffset = blockStart + heading.index + heading[0].length - heading[0].trimStart().length
-    entries.push({ address, notes, addressOffset, pinyinIndex: generatePinyinIndex(address) })
+    entries.push({ address, notes, addressOffset })
   }
   return entries
-}
-
-function generatePinyinIndex(address) {
-  if (!address || !pinyinLib) return ''
-  if (pinyinCache.has(address)) return pinyinCache.get(address)
-  const chineseChars = address.replace(/[^\u4e00-\u9fa5]/g, '')
-  if (!chineseChars) return ''
-  const pinyin = pinyinLib && typeof pinyinLib.pinyin === 'function'
-    ? pinyinLib.pinyin(chineseChars, { pattern: 'first', type: 'array', toneType: 'none', v: true })
-    : []
-  const index = Array.isArray(pinyin) ? pinyin.join('').toLowerCase() : (typeof pinyin === 'string' ? pinyin.toLowerCase() : '')
-  if (pinyinCache.size >= 20000) pinyinCache.clear()
-  pinyinCache.set(address, index)
-  return index
 }
 
 function searchAddresses(addresses, query) {
   if (!query) return addresses
   const cleanQuery = query.toLowerCase().trim()
   if (!cleanQuery) return addresses
+  const hasMatch = Boolean(pinyinLib && typeof pinyinLib.match === 'function')
   return addresses.filter(item =>
-    item.pinyinIndex.includes(cleanQuery) ||
     item.address.toLowerCase().includes(cleanQuery) ||
-    (pinyinLib && typeof pinyinLib.match === 'function' &&
-      Boolean(pinyinLib.match(item.address, cleanQuery, { continuous: true })))
+    (hasMatch && Boolean(pinyinLib.match(item.address, cleanQuery, { continuous: true })))
   )
 }
 
@@ -62,7 +45,6 @@ function highlightRanges(text, query) {
     return [[directPos, directPos + lowerQuery.length]]
   }
 
-  // 2. 使用 pinyin-pro 内置 match() 定位首个拼音命中（支持首字母、全拼与多音字）
   if (!pinyinLib || typeof pinyinLib.match !== 'function') return []
   const indices = pinyinLib.match(text, lowerQuery, { continuous: true })
   if (!Array.isArray(indices) || indices.length === 0) return []
@@ -98,4 +80,4 @@ export function createSearchIndex() {
   }
 }
 
-export const __test__ = { parseAddressContent, searchAddresses, generatePinyinIndex, setPinyinLib }
+export const __test__ = { parseAddressContent, searchAddresses, setPinyinLib }
