@@ -230,9 +230,9 @@ function setupEditorSwipe() {
   });
 }
 
-function startWebDav(mode) {
+function startWebDav() {
   import('./webdav.js')
-    .then(({ runWebDavSync }) => runWebDavSync(mode, () => saveCurrentFile(elements)))
+    .then(({ runWebDavSync }) => runWebDavSync(() => saveCurrentFile(elements)))
     .catch(() => alert('无法加载 WebDAV 功能'));
 }
 
@@ -322,11 +322,10 @@ function openMoreMenu() {
     menuDeleteBtn: () => appData.currentFile && files.handleDeleteFile(appData.currentFile, elements),
     menuPasteBtn: () => files.handleImportClipboard(elements),
     menuRenameResetBtn: () => files.handleResetFilename(elements),
-    menuSyncBtn: () => startWebDav('restore'),
+    menuSyncBtn: () => startWebDav(),
     menuWebDavSettingsBtn: () => import('./webdav.js')
       .then(({ configureWebDav }) => configureWebDav())
       .catch(() => alert('无法加载 WebDAV 设置')),
-    menuWebDavUploadBtn: () => startWebDav('upload'),
     menuLogPanelBtn: () => openClientLogOverlay(),
     menuLoadFontBtn: () => {
       if (document.body.classList.contains('no-custom-font')) {
@@ -478,7 +477,6 @@ function initApp() {
     menuRenameResetBtn: document.getElementById('menu-rename-reset-btn'),
     menuSyncBtn: document.getElementById('menu-sync-btn'),
     menuWebDavSettingsBtn: document.getElementById('menu-webdav-settings-btn'),
-    menuWebDavUploadBtn: document.getElementById('menu-webdav-upload-btn'),
     menuLogPanelBtn: document.getElementById('menu-log-panel-btn'),
     menuLoadFontBtn: document.getElementById('menu-load-font-btn'),
     menuLoadExampleBtn: document.getElementById('menu-load-example-btn'),

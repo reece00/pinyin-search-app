@@ -74,7 +74,7 @@ async function checkedRequest(method, url, body) {
 
 let busy = false
 
-async function runWebDavSync(mode, saveDraft) {
+async function runWebDavSync(saveDraft = () => {}) {
   if (busy) {
     alert('已有 WebDAV 操作正在进行')
     return
@@ -84,29 +84,40 @@ async function runWebDavSync(mode, saveDraft) {
     const saved = localStorage.getItem(endpointKey)
     const base = parseEndpoint(saved || defaultEndpoint)
     const url = new URL(backupFile, base)
-    if (mode === 'restore') {
-      const response = await checkedRequest('GET', url)
-      if (response.status === 404) throw new Error('服务器没有可下载的备份')
-      if (!response.ok) throw new Error(`下载失败（${response.status}）`)
-      const { snapshot, count } = validateWebDavBackup(await response.text())
-      if (!confirm(`已校验备份，包含 ${count} 个文件。下载将覆盖本机数据（覆盖前会自动将本机当前数据按时间备份到服务器），继续？`)) return
-      saveDraft()
-      let localPayload = null
-      try { localPayload = createWebDavBackup() } catch {}
-      if (localPayload) {
-        await uploadTimestampedBackup(base, localPayload)
+    const checkRes = await checkedRequest('PROPFIND', url)
+    const exists = checkRes.status === 207 || checkRes.status === 200
+    if (!exists && checkRes.status !== 404) {
+      throw new Error(`检查服务器文件失败（${checkRes.status}）`)
+    }
+
+    if (exists) {
+      if (confirm('检测到服务器已有文件，是否下载覆盖本机？')) {
+        const response = await checkedRequest('GET', url)
+        if (!response.ok) throw new Error(`下载失败（${response.status}）`)
+        const { snapshot, count } = validateWebDavBackup(await response.text())
+        if (!confirm(`已校验备份，包含 ${count} 个文件。下载将覆盖本机数据（覆盖前会自动将本机当前数据按时间备份到服务器），继续？`)) return
+        saveDraft()
+        let localPayload = null
+        try { localPayload = createWebDavBackup() } catch {}
+        if (localPayload) {
+          await uploadTimestampedBackup(base, localPayload)
+        }
+        restoreWebDavBackup(snapshot)
+        const delRes = await request('DELETE', url)
+        const delOK = !delRes?.error && delRes?.ok
+        alert(delOK ? 'WebDAV 下载完成，已清理服务器中转文件' : 'WebDAV 下载完成，但清理服务器文件失败')
+        window.location.reload()
+        return
       }
-      restoreWebDavBackup(snapshot)
-      alert('WebDAV 下载完成，服务器备份已保留。')
-      window.location.reload()
+
+      if (confirm('是否删除服务器上的文件（删除后可重新上传）？')) {
+        const delRes = await checkedRequest('DELETE', url)
+        alert(delRes.ok ? '已删除服务器文件' : `删除失败（${delRes.status}）`)
+      }
       return
     }
 
-    if (mode === 'upload') {
-      const response = await checkedRequest('PROPFIND', url)
-      const exists = response.status === 207 || response.status === 200
-      if (!exists && response.status !== 404) throw new Error(`检查服务器备份失败（${response.status}）`)
-      if (!confirm(exists ? '是否覆盖服务器现有备份？本机数据不会改变。' : '是否将本机备忘录和设置上传到服务器？')) return
+    if (confirm('服务器暂无文件，是否将本机备忘录和设置上传到服务器？')) {
       saveDraft()
       const result = await checkedRequest('PUT', url, createWebDavBackup())
       if (!result.ok) throw new Error(`上传失败（${result.status}）`)
