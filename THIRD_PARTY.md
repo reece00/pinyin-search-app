@@ -13,12 +13,13 @@
 - **npm 包校验值（SHA-512）：** `sha512-Fk5YoRmtdHqJWqAuzYVG/NzvzeCbaG+ZEwbY6Nbps3QAIrvQQEtcm49frcyCM8i2b5najnzPDtYqrHRYTTiuwQ==`
 - **历史：** 原 `public/js/pinyin-pro-mod.js` 对应 [3.28.0](https://www.npmjs.com/package/pinyin-pro/v/3.28.0) 的 `dist/index.mjs`，统一换行后完全一致。新版换用同一项目的压缩浏览器包。
 
-### Pretext · 0.0.3
+### Pretext · 1.0.0
 
-- **上游：** [chenglou/pretext](https://github.com/chenglou/pretext)，[npm 0.0.3](https://www.npmjs.com/package/@chenglou/pretext/v/0.0.3)
-- **仓库文件：** [public/js/pretext/](public/js/pretext/) 下 5 个 JavaScript 文件，对应 npm 包 `package/dist/` 的同名文件。统一换行后，4 个完全一致；`bidi.js` 只少一行 ESLint 注释。
+- **上游：** [chenglou/pretext](https://github.com/chenglou/pretext)，[npm 1.0.0](https://www.npmjs.com/package/@chenglou/pretext/v/1.0.0)
+- **仓库文件：** [public/js/pretext/](public/js/pretext/) 下 13 个 JavaScript 文件（含 `generated/`），对应 npm 包 `package/dist/` 下的全部 `.js` 文件，逐字节一致，未修改。
 - **用途：** 点搜索结果时，估算原生文本框中目标所在的滚动位置；不负责编辑器排版。
 - **许可证：** MIT；见 [对应版本的 LICENSE](public/js/pretext/LICENSE)。
+- **npm 包校验值（SHA-512）：** `sha512-BxKiDMxWJhyzL8asvcgg3T9YnUU7OUFsKO8oRaR2SYAPX4Sh2wM9gqTBjrBaZ4fnl84cEQ8czC0Q1M83z3chsA==`
 
 ## 字体
 

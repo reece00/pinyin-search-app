@@ -395,10 +395,15 @@ async function scrollToAddress({ address, addressOffset, sourceFile }, elements)
   const lineHeight = parseFloat(style.lineHeight) || fontSize * 1.5
   let targetScrollTop
   if (pretext) {
-    const prepared = pretext.prepare(textBefore, font, { whiteSpace: 'pre-wrap' })
-    const layoutResult = pretext.layout(prepared, width, lineHeight)
-    targetScrollTop = layoutResult.height - editor.clientHeight / 2 + lineHeight / 2 + paddingTop
-  } else {
+    try {
+      const prepared = pretext.prepare(textBefore, font, { whiteSpace: 'pre-wrap' })
+      const layoutResult = pretext.layout(prepared, width, lineHeight)
+      targetScrollTop = layoutResult.height - editor.clientHeight / 2 + lineHeight / 2 + paddingTop
+    } catch (e) {
+      console.warn('Pretext layout failed, falling back to basic scroll', e)
+    }
+  }
+  if (targetScrollTop === undefined) {
     const avgLineHeight = editor.scrollHeight / content.split('\n').length
     const lineIndex = textBefore.split('\n').length - 1
     targetScrollTop = avgLineHeight * lineIndex - editor.clientHeight / 2 + avgLineHeight / 2
