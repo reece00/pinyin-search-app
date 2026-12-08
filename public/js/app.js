@@ -9,6 +9,7 @@ import {
   getLogs, onClickOutside, toggleVisibility
 } from './ui-utils.js';
 import { checkPWAStatus, registerServiceWorker, initAutoExit, getSWStatus } from './pwa-helper.js';
+import { initNavigation, layerOpened, layerClosed } from './navigation.js';
 
 // 全局 DOM 元素引用
 let elements = {};
@@ -199,6 +200,22 @@ function setupEditorSwipe() {
   });
 }
 
+function closeMoreMenu() {
+  toggleVisibility(elements.secondaryMenu, false);
+  if (outsideClickHandler) {
+    outsideClickHandler();
+    outsideClickHandler = null;
+  }
+  layerClosed('more');
+}
+
+function openMoreMenu() {
+  if (!elements.secondaryMenu.classList.contains('hidden')) return;
+  toggleVisibility(elements.secondaryMenu, true);
+  outsideClickHandler = onClickOutside(elements.secondaryMenu, closeMoreMenu);
+  layerOpened('more');
+}
+
   // 绑定所有事件
   function bindEvents() {
     // 文件操作事件
@@ -224,21 +241,8 @@ function setupEditorSwipe() {
   if (elements.secondaryMenuBtn && elements.secondaryMenu) {
     elements.secondaryMenuBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const isHidden = elements.secondaryMenu.classList.contains('hidden');
-      toggleVisibility(elements.secondaryMenu, isHidden);
-
-      if (isHidden) {
-        if (outsideClickHandler) outsideClickHandler();
-        outsideClickHandler = onClickOutside(elements.secondaryMenu, () => {
-          toggleVisibility(elements.secondaryMenu, false);
-          outsideClickHandler = null;
-        });
-      } else {
-        if (outsideClickHandler) {
-          outsideClickHandler();
-          outsideClickHandler = null;
-        }
-      }
+      if (elements.secondaryMenu.classList.contains('hidden')) openMoreMenu();
+      else closeMoreMenu();
     });
     // 菜单内部点击不触发外部关闭
     elements.secondaryMenu.addEventListener('click', (e) => e.stopPropagation());
@@ -302,11 +306,7 @@ function setupEditorSwipe() {
     if (elements[id]) {
       elements[id].addEventListener('click', () => {
         action();
-        toggleVisibility(elements.secondaryMenu, false);
-        if (outsideClickHandler) {
-          outsideClickHandler();
-          outsideClickHandler = null;
-        }
+        if (id !== 'menuExitBtn') closeMoreMenu();
       });
     }
   });
@@ -323,6 +323,10 @@ function setupEditorSwipe() {
   elements.memoEditor.addEventListener('input', handleEditorInput);
 
   elements.closeSearchResultsButton.addEventListener('click', () => search.clearSearchInput(elements));
+
+  elements.filePopup.addEventListener('close', () => {
+    if (!elements.filePopup.open) layerClosed('files');
+  });
 
   // 点击弹窗背景（backdrop）时关闭弹窗
   elements.filePopup.addEventListener('click', (e) => {
@@ -488,6 +492,23 @@ function initApp() {
 
   // 绑定事件
   bindEvents();
+  initNavigation({
+    search: {
+      restore: () => search.restoreSearchLayer(elements),
+      dismiss: () => {
+        search.clearSearchInput(elements);
+        elements.searchInput.blur();
+      }
+    },
+    files: {
+      restore: () => files.toggleFilePopup(elements),
+      dismiss: () => files.closeFilePopup(elements)
+    },
+    more: {
+      restore: openMoreMenu,
+      dismiss: closeMoreMenu
+    }
+  });
 
   // 初始化版本与状态展示
   initVersionInfo();

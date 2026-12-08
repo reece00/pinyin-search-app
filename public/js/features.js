@@ -1,6 +1,19 @@
 import { appData, updateState, saveDataToLocalStorage, saveCurrentFile } from './app-data.js'
 import { showToast, trace } from './ui-utils.js'
 
+import { layerOpened, layerClosed } from './navigation.js'
+
+let lastSearchQuery = ''
+
+function restoreSearchLayer(elements) {
+  if (!lastSearchQuery) return false
+  elements.searchInput.value = lastSearchQuery
+  appData.searchQuery = lastSearchQuery
+  elements.clearInputBtn.classList.remove('hidden')
+  performSearch(elements)
+  return true
+}
+
 function createNewFile(elements) {
   const timestamp = new Date().getTime()
   let maxNumber = 0
@@ -188,6 +201,7 @@ function toggleFilePopup(elements) {
     } else {
       renderFileList(elements)
       elements.filePopup.showModal()
+      layerOpened('files')
     }
   } else {
     console.error('filePopup element not found')
@@ -213,9 +227,8 @@ function renderFileList(elements) {
     const fileItem = document.createElement('div')
     fileItem.className = `p-3 rounded-lg flex justify-between items-center ${appData.currentFile === filename ? 'bg-blue-50 dark:bg-blue-900/30 text-primary' : 'hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer'}`
     if (appData.currentFile !== filename) {
-      fileItem.addEventListener('click', async () => {
-        await openFile(filename, elements)
-        closeFilePopup(elements)
+      fileItem.addEventListener('click', () => {
+        if (openFile(filename, elements)) closeFilePopup(elements)
       })
     }
     const fileInfo = document.createElement('div')
@@ -489,6 +502,8 @@ function showSearchResultsPage(results, elements) {
   if (elements.actionButtonsContainer) { elements.actionButtonsContainer.classList.add('hidden') }
   if (elements.searchResultsCloseContainer) { elements.searchResultsCloseContainer.classList.remove('hidden') }
   renderSearchResults(results, elements)
+  lastSearchQuery = appData.searchQuery
+  layerOpened('search')
 }
 
 function showEditorPage(elements) {
@@ -496,6 +511,7 @@ function showEditorPage(elements) {
   elements.searchResultsPage.classList.add('hidden')
   if (elements.actionButtonsContainer) { elements.actionButtonsContainer.classList.remove('hidden') }
   if (elements.searchResultsCloseContainer) { elements.searchResultsCloseContainer.classList.add('hidden') }
+  layerClosed('search')
 }
 
 async function scrollToAddress({ address, addressOffset, sourceFile }, elements) {
@@ -539,6 +555,10 @@ async function scrollToAddress({ address, addressOffset, sourceFile }, elements)
 function clearSearchInput(elements) {
   elements.searchInput.value = ''
   appData.searchQuery = ''
+  if (appData.debounceTimer) {
+    clearTimeout(appData.debounceTimer)
+    appData.debounceTimer = null
+  }
   elements.clearInputBtn.classList.add('hidden')
   showEditorPage(elements)
 }
@@ -546,6 +566,7 @@ function clearSearchInput(elements) {
 function handleSearchInput(elements) {
   const query = elements.searchInput.value.trim().toLowerCase()
   appData.searchQuery = query
+  if (query) lastSearchQuery = query
   if (globalThis.__DEV__) { trace('SEARCH', 'input_change', { query }) }
   elements.clearInputBtn.classList.toggle('hidden', !query)
   if (!query) {
@@ -667,6 +688,7 @@ function doImportClipboard(text, elements) {
 }
 
 export const search = {
+  restoreSearchLayer,
   performSearch,
   showSearchResultsPage,
   showEditorPage,

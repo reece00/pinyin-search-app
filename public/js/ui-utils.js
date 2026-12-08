@@ -244,10 +244,7 @@ function onClickOutside(element, callback) {
     }
   };
   
-  // 延迟绑定，避免触发本次点击
-  setTimeout(() => {
-    document.addEventListener('click', handler);
-  }, 0);
+  document.addEventListener('click', handler);
   
   return () => document.removeEventListener('click', handler);
 }
