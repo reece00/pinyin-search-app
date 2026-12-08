@@ -46,7 +46,10 @@ function searchAddresses(addresses, query) {
   const cleanQuery = query.toLowerCase().trim()
   if (!cleanQuery) return addresses
   return addresses.filter(item =>
-    item.pinyinIndex.includes(cleanQuery) || item.address.toLowerCase().includes(cleanQuery)
+    item.pinyinIndex.includes(cleanQuery) ||
+    item.address.toLowerCase().includes(cleanQuery) ||
+    (pinyinLib && typeof pinyinLib.match === 'function' &&
+      Boolean(pinyinLib.match(item.address, cleanQuery, { continuous: true })))
   )
 }
 
@@ -54,58 +57,24 @@ function highlightRanges(text, query) {
   if (!text || !query) return []
   const lowerQuery = query.toLowerCase()
   const lowerText = text.toLowerCase()
-  if (lowerText.includes(lowerQuery)) {
-    const matches = []
-    let last = 0
-    let pos
-    while ((pos = lowerText.indexOf(lowerQuery, last)) !== -1) {
-      last = pos + lowerQuery.length
-      matches.push([pos, last])
-    }
-    return matches
+  const directPos = lowerText.indexOf(lowerQuery)
+  if (directPos !== -1) {
+    return [[directPos, directPos + lowerQuery.length]]
   }
 
-  // 2. 拼音首字母精确字符定位高亮
-  if (!pinyinLib || typeof pinyinLib.pinyin !== 'function') return []
-  const charPositions = []
-  let chineseChars = ''
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i]
-    if (/[\u4e00-\u9fa5]/.test(ch)) {
-      charPositions.push(i)
-      chineseChars += ch
-    }
-  }
-  if (!chineseChars) return []
+  // 2. 使用 pinyin-pro 内置 match() 定位首个拼音命中（支持首字母、全拼与多音字）
+  if (!pinyinLib || typeof pinyinLib.match !== 'function') return []
+  const indices = pinyinLib.match(text, lowerQuery, { continuous: true })
+  if (!Array.isArray(indices) || indices.length === 0) return []
 
-  const rawPinyin = pinyinLib.pinyin(chineseChars, { pattern: 'first', type: 'array', toneType: 'none', v: true })
-  const initials = Array.isArray(rawPinyin)
-    ? rawPinyin.map(item => String(item || '').toLowerCase())
-    : String(rawPinyin || '').toLowerCase().split('')
-  if (initials.length !== charPositions.length) return []
-
-  const pinyinStr = initials.join('')
-  const ranges = []
-  let last = 0
-  let pos
-  while ((pos = pinyinStr.indexOf(lowerQuery, last)) !== -1) {
-    const startIdx = charPositions[pos]
-    const endIdx = charPositions[pos + lowerQuery.length - 1] + 1
-    ranges.push([startIdx, endIdx])
-    last = pos + lowerQuery.length
-  }
-
-  // 合并重叠区间并排序
-  ranges.sort((a, b) => a[0] - b[0])
   const merged = []
-  for (const r of ranges) {
-    if (!merged.length || r[0] > merged[merged.length - 1][1]) {
-      merged.push(r)
+  for (const idx of indices) {
+    if (!merged.length || idx > merged[merged.length - 1][1]) {
+      merged.push([idx, idx + 1])
     } else {
-      merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], r[1])
+      merged[merged.length - 1][1] = idx + 1
     }
   }
-
   return merged
 }
 
