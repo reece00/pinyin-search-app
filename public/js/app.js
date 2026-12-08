@@ -541,6 +541,8 @@ function initApp() {
     }
   });
 
+  search.warmupSearch();
+
   // 初始化版本与状态展示
   initVersionInfo();
 

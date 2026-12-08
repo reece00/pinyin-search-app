@@ -2,6 +2,8 @@ import { appData, updateState, saveDataToLocalStorage, saveCurrentFile } from '.
 import { showToast, trace } from './ui-utils.js'
 
 import { layerOpened, layerClosed } from './navigation.js'
+import { __test__ } from './search-engine.js'
+import { cancelSearch, requestSearch, warmupSearch } from './search-client.js'
 
 let lastSearchQuery = ''
 
@@ -10,6 +12,7 @@ function restoreSearchLayer(elements) {
   elements.searchInput.value = lastSearchQuery
   appData.searchQuery = lastSearchQuery
   elements.clearInputBtn.classList.remove('hidden')
+  showSearchResultsPage(null, elements)
   performSearch(elements)
   return true
 }
@@ -260,14 +263,7 @@ function renderFileList(elements) {
   })
 }
 
-function isPinyinReady() {
-  return !!pinyinLib
-}
-
-let pinyinProLoadPromise = null
-let firstSearchScheduled = false
 let pretextLib = null
-let pinyinLib = null
 
 async function loadPretext() {
   if (pretextLib) return pretextLib
@@ -282,161 +278,11 @@ async function loadPretext() {
   }
 }
 
-async function loadPinyinPro() {
-  if (pinyinProLoadPromise) return pinyinProLoadPromise
-  pinyinProLoadPromise = (async () => {
-    try {
-      const mod = await import('./pinyin-pro-mod.js')
-      pinyinLib = mod
-      return pinyinLib
-    } catch (e) {
-      console.error('pinyin-pro load error:', e)
-      throw e
-    }
-  })()
-  return pinyinProLoadPromise
-}
-
-function parseAddressContent(content) {
-  if (!content) return []
-  // 文本框将 CRLF 规范成 LF，搜索定位使用相同的字符索引。
-  const parts = content.replace(/\r\n?/g, '\n').split(/(\n{2,})/)
-  const entries = []
-  let offset = 0
-  for (const part of parts) {
-    const blockStart = offset
-    offset += part.length
-    const heading = /^[^\n]*\S[^\n]*/m.exec(part)
-    if (!heading) continue
-    const address = heading[0].trim()
-    const notes = part.slice(heading.index + heading[0].length).split('\n')
-      .filter(line => line.trim()).join('\n').trim()
-    if (!notes) continue
-    const addressOffset = blockStart + heading.index + heading[0].length - heading[0].trimStart().length
-    entries.push({ address, notes, addressOffset, pinyinIndex: generatePinyinIndex(address) })
-  }
-  return entries
-}
-
-function generatePinyinIndex(address) {
-  if (!address) return ''
-  const chineseChars = address.replace(/[^\u4e00-\u9fa5]/g, '')
-  if (!chineseChars) return ''
-  const pinyin = pinyinLib && typeof pinyinLib.pinyin === 'function'
-    ? pinyinLib.pinyin(chineseChars, { pattern: 'first', type: 'array', toneType: 'none', v: true })
-    : []
-  return Array.isArray(pinyin) ? pinyin.join('').toLowerCase() : (typeof pinyin === 'string' ? pinyin.toLowerCase() : '')
-}
-
-function splitAddressIntoWords(address) {
-  if (!address) return []
-  const words = []
-  words.push(address)
-  const separators = ['省', '市', '区', '县', '镇', '乡', '村', '路', '街', '巷', '号', '室', '单元', '栋', '层']
-  let tempAddress = address
-  separators.forEach(sep => {
-    const parts = tempAddress.split(sep)
-    if (parts.length > 1) {
-      parts.forEach(part => { if (part.trim()) { words.push(part.trim() + sep) } })
-      tempAddress = parts[parts.length - 1]
-    }
-  })
-  for (let i = 0; i < address.length; i++) {
-    for (let j = 2; j <= 4; j++) {
-      if (i + j <= address.length) {
-        const word = address.substr(i, j)
-        if (/[\u4e00-\u9fa5]/.test(word)) { words.push(word) }
-      }
-    }
-  }
-  return Array.from(new Set(words))
-}
-
-function searchAddresses(addresses, query) {
-  if (!query) return addresses
-  const cleanQuery = query.toLowerCase().trim()
-  const searchCache = new Map()
-  return addresses.filter(item => {
-    if (searchCache.has(item.address)) { return searchCache.get(item.address) }
-    let isMatch = false
-    if (item.pinyinIndex.includes(cleanQuery) || item.address.toLowerCase().includes(cleanQuery)) {
-      isMatch = true
-    } else {
-      const words = splitAddressIntoWords(item.address)
-      isMatch = words.some(word => {
-        const wordPinyin = generatePinyinIndex(word)
-        return wordPinyin.includes(cleanQuery) || word.toLowerCase().includes(cleanQuery)
-      })
-    }
-    searchCache.set(item.address, isMatch)
-    return isMatch
-  })
-}
-
-function buildHighlightFragment(text, query) {
+function buildHighlightFragment(text, ranges) {
   const frag = document.createDocumentFragment()
-  if (!text) { frag.appendChild(document.createTextNode('')); return frag }
-  if (!query) { frag.appendChild(document.createTextNode(text)); return frag }
-
-  const lowerQuery = query.toLowerCase()
-  const lowerText = text.toLowerCase()
-
-  // 1. 直接匹配高亮逻辑
-  if (lowerText.includes(lowerQuery)) {
-    let last = 0
-    let matchPos = 0
-    while ((matchPos = lowerText.indexOf(lowerQuery, last)) !== -1) {
-      if (matchPos > last) {
-        frag.appendChild(document.createTextNode(text.substring(last, matchPos)))
-      }
-      const span = document.createElement('span')
-      span.className = 'highlight'
-      span.textContent = text.substring(matchPos, matchPos + lowerQuery.length)
-      frag.appendChild(span)
-      last = matchPos + lowerQuery.length
-    }
-    if (last < text.length) {
-      frag.appendChild(document.createTextNode(text.substring(last)))
-    }
-    return frag
-  }
-
-  // 2. 词组或拼音匹配逻辑
-  const words = splitAddressIntoWords(text).filter(w => w && w !== text)
-  const ranges = []
-  words.forEach(word => {
-    const lowerWord = word.toLowerCase()
-    const wordPinyin = generatePinyinIndex(word)
-    if (lowerWord.includes(lowerQuery) || wordPinyin.includes(lowerQuery)) {
-      // 在文本中寻找该词的所有出现位置
-      let last = 0
-      let matchPos = 0
-      while ((matchPos = text.indexOf(word, last)) !== -1) {
-        ranges.push([matchPos, matchPos + word.length])
-        last = matchPos + word.length
-      }
-    }
-  })
-
-  // 合并重叠区间并排序
-  if (ranges.length === 0) {
-    frag.appendChild(document.createTextNode(text))
-    return frag
-  }
-
-  ranges.sort((a, b) => a[0] - b[0])
-  const merged = []
-  for (const r of ranges) {
-    if (!merged.length || r[0] > merged[merged.length - 1][1]) {
-      merged.push(r)
-    } else {
-      merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], r[1])
-    }
-  }
-
   // 根据区间构建 DOM
   let pos = 0
-  for (const [start, end] of merged) {
+  for (const [start, end] of ranges) {
     if (start > pos) {
       frag.appendChild(document.createTextNode(text.substring(pos, start)))
     }
@@ -452,18 +298,20 @@ function buildHighlightFragment(text, query) {
   return frag
 }
 
+let renderRevision = 0
+
 function renderSearchResults(results, elements) {
+  const revision = ++renderRevision
   const list = elements.searchResultsList
   list.replaceChildren(elements.noResultsMessage)
   elements.noResultsMessage.classList.toggle('hidden', results.length > 0)
-  const query = appData.searchQuery
   elements.resultsCount.textContent = `已找到${results.length}项`
-  results.forEach(item => {
+  function buildResult(item) {
     const resultItem = document.createElement('div')
     resultItem.className = 'p-3 bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700'
     const addressTitle = document.createElement('h3')
     addressTitle.className = 'text-base font-medium text-dark dark:text-gray-100'
-    addressTitle.appendChild(buildHighlightFragment(item.address, query))
+    addressTitle.appendChild(buildHighlightFragment(item.address, item.titleHighlights))
     const notesContent = document.createElement('div')
     notesContent.className = 'text-sm text-gray-600 dark:text-gray-400 mt-2'
     if (item.notes) {
@@ -472,7 +320,7 @@ function renderSearchResults(results, elements) {
         if (index < 3) {
           const noteLine = document.createElement('p')
           noteLine.className = 'mb-1'
-          noteLine.appendChild(buildHighlightFragment(line, query))
+          noteLine.appendChild(buildHighlightFragment(line, item.noteHighlights[index]))
           notesContent.appendChild(noteLine)
         } else if (index === 3) {
           const moreNote = document.createElement('p')
@@ -492,8 +340,19 @@ function renderSearchResults(results, elements) {
       elements.memoEditor.focus()
       await scrollToAddress(item, elements)
     })
-    list.appendChild(resultItem)
-  })
+    return resultItem
+  }
+
+  let index = 0
+  function appendBatch() {
+    if (revision !== renderRevision || elements.searchResultsPage.classList.contains('hidden')) return
+    const fragment = document.createDocumentFragment()
+    const end = Math.min(index + 24, results.length)
+    while (index < end) fragment.appendChild(buildResult(results[index++]))
+    list.appendChild(fragment)
+    if (index < results.length) requestAnimationFrame(appendBatch)
+  }
+  appendBatch()
 }
 
 function showSearchResultsPage(results, elements) {
@@ -501,12 +360,14 @@ function showSearchResultsPage(results, elements) {
   elements.searchResultsPage.classList.remove('hidden')
   if (elements.actionButtonsContainer) { elements.actionButtonsContainer.classList.add('hidden') }
   if (elements.searchResultsCloseContainer) { elements.searchResultsCloseContainer.classList.remove('hidden') }
-  renderSearchResults(results, elements)
+  if (results) renderSearchResults(results, elements)
   lastSearchQuery = appData.searchQuery
   layerOpened('search')
 }
 
 function showEditorPage(elements) {
+  cancelSearch()
+  renderRevision++
   elements.editorPage.classList.remove('hidden')
   elements.searchResultsPage.classList.add('hidden')
   if (elements.actionButtonsContainer) { elements.actionButtonsContainer.classList.remove('hidden') }
@@ -564,6 +425,7 @@ function clearSearchInput(elements) {
 }
 
 function handleSearchInput(elements) {
+  cancelSearch()
   const query = elements.searchInput.value.trim().toLowerCase()
   appData.searchQuery = query
   if (query) lastSearchQuery = query
@@ -576,7 +438,8 @@ function handleSearchInput(elements) {
   }
   if (appData.debounceTimer) { clearTimeout(appData.debounceTimer) }
   appData.debounceTimer = setTimeout(() => {
-    if (isPinyinReady()) { performSearch(elements) } else { scheduleFirstSearchOnce(elements) }
+    appData.debounceTimer = null
+    performSearch(elements)
   }, 300)
 }
 
@@ -584,35 +447,26 @@ function handleSearchFocus(elements) {
   const query = elements.searchInput.value.trim().toLowerCase()
   if (query) {
     appData.searchQuery = query
-    if (isPinyinReady()) { performSearch(elements) } else { scheduleFirstSearchOnce(elements) }
+    performSearch(elements)
   }
-}
-
-function scheduleFirstSearchOnce(elements) {
-  if (firstSearchScheduled) return
-  firstSearchScheduled = true
-  loadPinyinPro().then(() => {
-    if (firstSearchScheduled) { firstSearchScheduled = false; performSearch(elements) }
-  }).catch(() => { firstSearchScheduled = false; showToast('拼音库加载失败', elements) })
 }
 
 function performSearch(elements) {
   const query = appData.searchQuery
   if (!query) { showEditorPage(elements); return }
   if (globalThis.__DEV__) { trace('SEARCH', 'search_start', { query }) }
-  let allAddresses = []
-  Object.keys(appData.files).forEach(fileName => {
-    const file = appData.files[fileName]
-    const content = fileName === appData.currentFile && appData.isModified
-      ? elements.memoEditor.value
-      : file.content
-    const fileAddresses = parseAddressContent(content)
-    fileAddresses.forEach(address => { address.sourceFile = fileName })
-    allAddresses = allAddresses.concat(fileAddresses)
+  const files = Object.entries(appData.files).map(([name, file]) => [
+    name,
+    name === appData.currentFile && appData.isModified ? elements.memoEditor.value : file.content
+  ])
+  // 回调仅由仍有效的请求执行；旧搜索不会重新打开已关闭的结果页。
+  requestSearch(files, query, ({ results, total }, fallback) => {
+    if (fallback && elements.searchResultsPage.classList.contains('hidden')) {
+      showToast('拼音暂不可用，已使用文字匹配', elements)
+    }
+    if (globalThis.__DEV__) { trace('SEARCH', 'search_done', { query, total, matched: results.length }) }
+    showSearchResultsPage(results, elements)
   })
-  const filteredAddresses = searchAddresses(allAddresses, query)
-  if (globalThis.__DEV__) { trace('SEARCH', 'search_done', { query, total: allAddresses.length, matched: filteredAddresses.length }) }
-  showSearchResultsPage(filteredAddresses, elements)
 }
 
 export const files = {
@@ -689,6 +543,7 @@ function doImportClipboard(text, elements) {
 
 export const search = {
   restoreSearchLayer,
+  warmupSearch,
   performSearch,
   showSearchResultsPage,
   showEditorPage,
@@ -698,10 +553,4 @@ export const search = {
   scrollToAddress
 }
 
-export const __test__ = {
-  parseAddressContent,
-  searchAddresses,
-  splitAddressIntoWords,
-  generatePinyinIndex,
-  setPinyinLib: (lib) => { pinyinLib = lib }
-}
+export { __test__ }
