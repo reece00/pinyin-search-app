@@ -13,14 +13,7 @@
         const config = saved ? JSON.parse(saved) : {};
         const mode = config.darkMode || 'system';
         const isDark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        if (isDark) {
-          document.documentElement.classList.add('dark');
-          // 动态创建临时样式，确保在外部 CSS 加载前背景就是深色的
-          const style = document.createElement('style');
-          style.id = 'theme-pre-setup';
-          style.innerHTML = 'html.dark { background-color: #1f2937 !important; } html.dark body { background-color: #1f2937 !important; color: #f9fafb !important; }';
-          document.head.appendChild(style);
-        }
+        document.documentElement.classList.toggle('dark', isDark);
       } catch (e) {}
     })();
   </script>
@@ -55,7 +48,7 @@
   <!-- 空图标占位，避免浏览器请求 /favicon.ico 报错 -->
   <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y2bYp0AAAAASUVORK5CYII=">
 </head>
-<body class="bg-gray-50 dark:bg-gray-800 text-dark dark:text-gray-100 no-custom-font font-sans flex flex-col h-[100dvh] overflow-hidden">
+<body class="no-custom-font font-sans flex flex-col h-[100dvh] overflow-hidden">
 
   <!-- 主要内容区域 -->
   <main class="app-content flex-1 p-4 overflow-hidden flex flex-col min-h-0 h-0">
