@@ -41,49 +41,13 @@ function generatePinyinIndex(address) {
   return index
 }
 
-function splitAddressIntoWords(address) {
-  if (!address) return []
-  const words = []
-  words.push(address)
-  const separators = ['省', '市', '区', '县', '镇', '乡', '村', '路', '街', '巷', '号', '室', '单元', '栋', '层']
-  let tempAddress = address
-  separators.forEach(sep => {
-    const parts = tempAddress.split(sep)
-    if (parts.length > 1) {
-      parts.forEach(part => { if (part.trim()) { words.push(part.trim() + sep) } })
-      tempAddress = parts[parts.length - 1]
-    }
-  })
-  for (let i = 0; i < address.length; i++) {
-    for (let j = 2; j <= 4; j++) {
-      if (i + j <= address.length) {
-        const word = address.substr(i, j)
-        if (/[\u4e00-\u9fa5]/.test(word)) { words.push(word) }
-      }
-    }
-  }
-  return Array.from(new Set(words))
-}
-
 function searchAddresses(addresses, query) {
   if (!query) return addresses
   const cleanQuery = query.toLowerCase().trim()
-  const searchCache = new Map()
-  return addresses.filter(item => {
-    if (searchCache.has(item.address)) { return searchCache.get(item.address) }
-    let isMatch = false
-    if (item.pinyinIndex.includes(cleanQuery) || item.address.toLowerCase().includes(cleanQuery)) {
-      isMatch = true
-    } else if (pinyinLib) {
-      const words = splitAddressIntoWords(item.address)
-      isMatch = words.some(word => {
-        const wordPinyin = generatePinyinIndex(word)
-        return wordPinyin.includes(cleanQuery) || word.toLowerCase().includes(cleanQuery)
-      })
-    }
-    searchCache.set(item.address, isMatch)
-    return isMatch
-  })
+  if (!cleanQuery) return addresses
+  return addresses.filter(item =>
+    item.pinyinIndex.includes(cleanQuery) || item.address.toLowerCase().includes(cleanQuery)
+  )
 }
 
 function highlightRanges(text, query) {
@@ -101,26 +65,37 @@ function highlightRanges(text, query) {
     return matches
   }
 
-  // 2. 词组或拼音匹配逻辑
-  if (!pinyinLib) return []
-  const words = splitAddressIntoWords(text).filter(w => w && w !== text)
-  const ranges = []
-  words.forEach(word => {
-    const lowerWord = word.toLowerCase()
-    const wordPinyin = generatePinyinIndex(word)
-    if (lowerWord.includes(lowerQuery) || wordPinyin.includes(lowerQuery)) {
-      // 在文本中寻找该词的所有出现位置
-      let last = 0
-      let matchPos = 0
-      while ((matchPos = text.indexOf(word, last)) !== -1) {
-        ranges.push([matchPos, matchPos + word.length])
-        last = matchPos + word.length
-      }
+  // 2. 拼音首字母精确字符定位高亮
+  if (!pinyinLib || typeof pinyinLib.pinyin !== 'function') return []
+  const charPositions = []
+  let chineseChars = ''
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (/[\u4e00-\u9fa5]/.test(ch)) {
+      charPositions.push(i)
+      chineseChars += ch
     }
-  })
+  }
+  if (!chineseChars) return []
+
+  const rawPinyin = pinyinLib.pinyin(chineseChars, { pattern: 'first', type: 'array', toneType: 'none', v: true })
+  const initials = Array.isArray(rawPinyin)
+    ? rawPinyin.map(item => String(item || '').toLowerCase())
+    : String(rawPinyin || '').toLowerCase().split('')
+  if (initials.length !== charPositions.length) return []
+
+  const pinyinStr = initials.join('')
+  const ranges = []
+  let last = 0
+  let pos
+  while ((pos = pinyinStr.indexOf(lowerQuery, last)) !== -1) {
+    const startIdx = charPositions[pos]
+    const endIdx = charPositions[pos + lowerQuery.length - 1] + 1
+    ranges.push([startIdx, endIdx])
+    last = pos + lowerQuery.length
+  }
 
   // 合并重叠区间并排序
-
   ranges.sort((a, b) => a[0] - b[0])
   const merged = []
   for (const r of ranges) {
@@ -154,4 +129,4 @@ export function createSearchIndex() {
   }
 }
 
-export const __test__ = { parseAddressContent, searchAddresses, splitAddressIntoWords, generatePinyinIndex, setPinyinLib }
+export const __test__ = { parseAddressContent, searchAddresses, generatePinyinIndex, setPinyinLib }
